@@ -6,8 +6,9 @@
 
 - [設計](docs/design.md) 整體架構、模組職責、資料儲存同本機 API。
 - [Usage](docs/usage.md) 安裝、啟動、文件及工作區操作同快捷鍵。
+- [語言檔](languages/) 介面翻譯以 TOML 維護，發行版附帶 `.toml.gz`。新增語言檔到執行檔旁邊嘅 `languages/` 後，重新載入就可以揀。
 - [如何新增自訂功能](docs/custom-functions.md) 新增工具列按鈕、選單指令、Markdown 擴充同 Go 功能嘅做法。
-- [更新記錄](docs/Change) 已加入嘅功能同發行變更。
+- [更新記錄](docs/ChangeLog) 已加入嘅功能同發行變更。
 - [設定範例](config.example.toml) AI 供應商、金鑰來源同寫作預算。
 
 ## 發行版
@@ -35,9 +36,11 @@ Windows 發行版以視窗程式建置，啟動時不會顯示命令列視窗，
 
 `--new-instance` 會用空閒端口啟動獨立伺服器同視窗。一般瀏覽器模式會沿用現有頁面接收路徑，視窗焦點由瀏覽器管理。
 
-Windows x64 可以用 [`tools/package-windows-opencc.ps1`](tools/package-windows-opencc.ps1) 建置便攜版。腳本會先喺專案嘅 `plugins/opencc/windows-amd64/` 安裝所需嘅 OpenCC，再複製到發行包嘅 `plugins/`。加 `-IncludeLocalTools` 可一併打包 `sort`、`diff` 同 `ctags`。新 Macro 由內嵌編輯器提供，錄製記錄存喺瀏覽器。原始碼嘅 `macro/` 保留舊 EverEdit 腳本和參考資料。
+Windows x64 可以喺專案根目錄用 `& ./tools/package-windows.ps1` 建置便攜版，預設輸出 `dist/asu-editor-windows-amd64.zip`。腳本會先喺專案嘅 `plugins/opencc/windows-amd64/` 安裝所需嘅 OpenCC，再複製到發行包嘅 `plugins/`。加 `-IncludeLocalTools` 可一併打包 `sort`、`diff` 同 `ctags`。用 `-Destination` 可以指定另一個 ZIP 路徑。[Windows 打包腳本](tools/package-windows.ps1)
 
-Linux 發行包可以用 `sh tools/package-linux.sh amd64` 或 `sh tools/package-linux.sh arm64` 生成，包含 OpenCC、GNU sort、GNU diff 同 Universal Ctags，以及其 Linux 執行時依賴。首次打包會下載並校驗固定版本的 Alpine Linux 套件，下載檔會快取喺 `plugins/.linux-cache/`；之後可使用已驗證快取離線打包。兩個平台嘅發行包都附有 `docs/usage.md`、`docs/Change`、`config.example.toml`、`COPYRIGHT.md` 同 `licenses/`。Windows 用 `-Version`、Linux 用 `ASU_EDITOR_VERSION` 指定 About 顯示嘅發行版本。用戶亦可以喺「說明 → 關於 ASU Editor」查看或下載相關文件。
+新 Macro 由內嵌編輯器提供，錄製記錄存喺瀏覽器。原始碼嘅 `macro/` 保留舊 EverEdit 腳本和參考資料。
+
+Linux 發行包可以用 `sh tools/package-linux.sh amd64` 或 `sh tools/package-linux.sh arm64` 生成，包含 OpenCC、GNU sort、GNU diff 同 Universal Ctags，以及其 Linux 執行時依賴。首次打包會下載並校驗固定版本的 Alpine Linux 套件，下載檔會快取喺 `plugins/.linux-cache/`；之後可使用已驗證快取離線打包。兩個平台嘅發行包都附有 `docs/usage.md`、`docs/ChangeLog`、`config.example.toml`、`COPYRIGHT.md` 同 `licenses/`。Windows 用 `-Version`、Linux 用 `ASU_EDITOR_VERSION` 指定 About 顯示嘅發行版本。用戶亦可以喺「說明 → 關於 ASU Editor」查看或下載相關文件。
 
 ## 從原始碼啟動
 
@@ -45,7 +48,7 @@ Linux 發行包可以用 `sh tools/package-linux.sh amd64` 或 `sh tools/package
 
 Windows 如需建置不顯示命令列視窗的執行檔，可使用 `go build -trimpath -ldflags "-H=windowsgui" -o asu-editor.exe ./cmd/asu-editor`。
 
-發行包腳本會自動壓縮內嵌網頁資源。自行建置壓縮版時，先在專案根目錄執行 `go run ./tools/pack-assets`，再執行 `go build -tags compressed -trimpath -ldflags "-s -w -H=windowsgui" -o asu-editor.exe ./cmd/asu-editor`（Linux 移除 `-H=windowsgui`）。每次修改 `public/` 後都要重新執行資源打包命令；一般 `go run` 和未加 `compressed` 標籤的建置仍會直接嵌入目前資源。
+發行包腳本會自動壓縮內嵌網頁資源同語言檔。自行建置壓縮版時，先在專案根目錄執行 `go run ./tools/pack-assets`，再執行 `go build -tags compressed -trimpath -ldflags "-s -w -H=windowsgui" -o asu-editor.exe ./cmd/asu-editor`（Linux 移除 `-H=windowsgui`）。修改 `public/` 或 `languages/` 後要重新執行資源打包命令。一般 `go run` 和未加 `compressed` 標籤的建置仍會直接嵌入目前資源。
 
 支援 `.go-build.jsonc` 嘅 `asu-go-build` 可以喺專案根目錄執行 `asu-go-build build all`。設定檔已指向 `./cmd/asu-editor`。
 

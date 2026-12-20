@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"flag"
 	"fmt"
@@ -12,6 +13,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strconv"
+	"sync"
 	"time"
 
 	"asu-editor"
@@ -86,7 +88,9 @@ func main() {
 	queue := &activationQueue{paths: paths}
 	url := "http://" + listener.Addr().String()
 	fmt.Printf("ASU Editor · %s\n", url)
-	handler, err := documents.NewHandler(listener.Addr().String(), web.NewHandler(asueditor.Assets()), queue.take)
+	quit := make(chan struct{})
+	requestQuit := sync.OnceFunc(func() { close(quit) })
+	handler, err := documents.NewHandler(listener.Addr().String(), web.NewHandler(asueditor.Assets()), queue.take, requestQuit)
 	if err != nil {
 		log.Printf("Local file operations are unavailable: %v", err)
 	}
@@ -98,21 +102,39 @@ func main() {
 			handler = queue.handler(listener.Addr().String(), key, handler)
 		}
 	}
+	serverContext, cancelServer := context.WithCancel(context.Background())
+	defer cancelServer()
 	server := &http.Server{
 		Handler:           handler,
 		ReadHeaderTimeout: 5 * time.Second,
 		IdleTimeout:       30 * time.Second,
+		BaseContext:       func(net.Listener) context.Context { return serverContext },
 	}
+	server.RegisterOnShutdown(cancelServer)
+	desktopContext, cancelDesktop := context.WithCancel(context.Background())
+	defer cancelDesktop()
+	shutdownDone := make(chan struct{})
+	go func() {
+		<-quit
+		shutdownServer(server)
+		cancelDesktop()
+		close(shutdownDone)
+	}()
 	desktopClosed := make(chan struct{})
-	if !*noBrowser {
+	if *noBrowser {
+		close(desktopClosed)
+	} else {
 		go func() {
+			defer close(desktopClosed)
 			if !*browser {
-				shown, err := runDesktopWindow(url, queue.windowPID.Store)
+				shown, err := runDesktopWindow(desktopContext, url, queue.windowPID.Store)
+				if desktopContext.Err() != nil {
+					return
+				}
 				if err != nil {
 					log.Printf("Could not open the desktop window (%v). Opening the system browser.", err)
 				} else if shown {
-					shutdownServer(server)
-					close(desktopClosed)
+					requestQuit()
 					return
 				}
 			}
@@ -122,6 +144,7 @@ func main() {
 		}()
 	}
 	if err := server.Serve(listener); errors.Is(err, http.ErrServerClosed) {
+		<-shutdownDone
 		<-desktopClosed
 	} else if err != nil {
 		log.Fatal(err)

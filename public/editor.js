@@ -18,18 +18,9 @@
   const theme = byId('editor-theme');
   const interfaceLanguage = byId('interface-language');
   const applePlatform = /Mac|iPhone|iPad/.test(navigator.platform);
-  const saveShortcut = applePlatform ? '⌘S' : 'Ctrl+S';
-  byId('save-shortcut').textContent = saveShortcut;
-  save.setAttribute('aria-keyshortcuts', applePlatform ? 'Meta+S' : 'Control+S');
   const workspace = byId('editor-workspace'), outline = byId('editor-outline');
   const outlineToggle = byId('toggle-outline'), headingList = byId('outline-headings');
   const lineNumbersToggle = byId('toggle-line-numbers');
-  const sidebarShortcuts = new Map([['o', outlineToggle], ['w', byId('toggle-workspace')]]);
-  for (const [key, button] of sidebarShortcuts) {
-    const letter = key.toUpperCase();
-    button.querySelector('kbd').textContent = `Ctrl+${applePlatform ? 'Shift' : 'Alt'}+${letter}`;
-    button.setAttribute('aria-keyshortcuts', `Control+${applePlatform ? 'Shift' : 'Alt'}+${letter}`);
-  }
   const outlinePreference = 'asu-editor:outline';
   const lineNumbersPreference = 'asu-editor:line-numbers';
   const narrow = matchMedia('(max-width: 760px)');
@@ -668,14 +659,71 @@
     activateDocument(documents[(index + step + documents.length) % documents.length]);
   }
 
-  function closeDocument(doc) {
-    captureDocument();
-    if (isDirty(doc)) {
-      confirmAction(t('關閉未儲存嘅文件？'), t('關閉「{name}」會移除呢份草稿。', {name:doc.name}), t('關閉文件'), () => removeDocument(doc));
-      return;
-    }
-    removeDocument(doc);
+  function askSave(doc) {
+    const dialog = byId('unsaved-document');
+    byId('unsaved-message').textContent = t('要先儲存「{name}」嘅變更嗎？', {name:doc.name});
+    dialog.returnValue = '';
+    return new Promise(resolve => {
+      dialog.addEventListener('close', () => resolve(dialog.returnValue), {once:true});
+      dialog.showModal();
+    });
   }
+
+  let closingDocument = false;
+  async function closeDocument(doc) {
+    if (!doc || closingDocument || quitting || fileOperation || document.querySelector('dialog[open]')) return;
+    closingDocument = true;
+    try {
+      captureDocument();
+      if (isDirty(doc)) {
+        const choice = await askSave(doc);
+        if (choice === 'save') {
+          if (!await saveFile(false, false, false, doc) || isDirty(doc)) return;
+        } else if (choice !== 'discard') return;
+      }
+      removeDocument(doc);
+      if (doc.grant) await runFileOperation(() => removeClosedWorkspaceFiles([doc.grant]));
+    } finally {
+      closingDocument = false;
+    }
+  }
+
+  let quitting = false;
+  async function quitEditor() {
+    if (quitting || closingDocument || fileOperation || document.querySelector('dialog[open]')) return;
+    quitting = true;
+    try {
+      const discarded = new Set();
+      while (true) {
+        captureDocument();
+        const doc = documents.find(item => !discarded.has(item) && isDirty(item));
+        if (!doc) break;
+        const choice = await askSave(doc);
+        if (choice === 'save') {
+          if (!await saveFile(false, false, false, doc) || isDirty(doc)) return;
+        } else if (choice === 'discard') discarded.add(doc);
+        else return;
+      }
+      document.body.inert = true;
+      const closedGrants = [...discarded].map(doc => doc.grant);
+      discarded.forEach(removeDocument);
+      storeDraft();
+      await removeClosedWorkspaceFiles(closedGrants);
+      await draftCache.drain();
+      await requestAPI('quit', {}, true);
+      byId('editor-exited').hidden = false;
+      document.body.classList.add('editor-exited');
+      window.close();
+    } catch (error) {
+      status.textContent = error.message;
+    } finally {
+      document.body.inert = false;
+      quitting = false;
+    }
+  }
+
+  byId('close-document').onclick = () => closeDocument(activeDocument);
+  byId('quit-editor').onclick = quitEditor;
 
   function removeDocument(doc) {
     rememberFile(doc, 'position');
@@ -846,7 +894,7 @@
     storeDraft();
     fileOperation = true;
     updateFileControls();
-    try { await action(); }
+    try { return await action(); }
     catch (error) { status.textContent = t('文件操作未完成：{error}', {error:error.message}); }
     finally {
       fileOperation = false;
@@ -990,6 +1038,19 @@
     if (result.workspaceError) status.textContent = t('未能更新預設工作區：{error}', {error:result.workspaceError});
   }
 
+  async function removeClosedWorkspaceFiles(grants) {
+    if (!apiFeatures) return;
+    const openGrants = [...new Set(documents.map(doc => doc.grant).filter(Boolean))];
+    const closedGrants = [...new Set(grants.filter(grant => grant && !openGrants.includes(grant)))];
+    if (!closedGrants.length) return;
+    try {
+      const response = await requestAPI('workspaces', {action:'closeFiles', grants:closedGrants, openGrants}, true);
+      updateDefaultWorkspace(await response.json());
+    } catch (error) {
+      updateDefaultWorkspace({workspaceError:error.message});
+    }
+  }
+
   function receiveLaunchPaths() {
     let pending;
     async function poll() {
@@ -1111,11 +1172,10 @@
     status.textContent = t('已要求瀏覽器下載 {name}', {name:link.download});
   }
 
-  function saveFile(saveAsFile = false, elevated = false, download = false) {
+  function saveFile(saveAsFile = false, elevated = false, download = false, doc = activeDocument) {
     captureDocument();
-    const doc = activeDocument;
     const snapshot = {...doc};
-    runFileOperation(async () => {
+    return runFileOperation(async () => {
       const action = saveAsFile || !snapshot.grant ? 'saveAs' : 'save';
       if (download || !apiFeatures || (action === 'saveAs' && !apiFeatures.native)) { await downloadDocument(doc); return; }
       const result = await fileRequest(action, {...snapshot, markdown:diskText(snapshot), elevated});
@@ -1136,6 +1196,10 @@
       storeDraft();
       if (status.textContent === t('就緒')) status.textContent = t('已儲存 {name}', {name:result.name});
       updateDefaultWorkspace(result);
+      if (action === 'saveAs' && snapshot.grant !== doc.grant) {
+        await removeClosedWorkspaceFiles([snapshot.grant]);
+      }
+      return true;
     });
   }
 
@@ -1291,32 +1355,39 @@
       undo: 'undo 撤销', redo: 'redo 重做', search: 'find search replace 查找 替换',
       fullScreen: 'zen 禪 全屏 fullscreen', editOnly: 'edit 编辑', previewOnly: 'preview 预览', 'edit&preview': 'split 分屏 双栏',
     };
-    window.asuCommands.mountCommandPalette({
-      launcher,
-      quickLauncher,
-      applePlatform,
-      commands: () => {
-        const commands = [...menuBar.querySelectorAll('.app-menu-panel button:not([disabled]):not([hidden])')]
-          .filter(button => button !== launcher)
+    const listCommands = (all = false) => {
+        const commands = [...menuBar.querySelectorAll('.app-menu-panel button')]
+          .filter(button => all || (!button.disabled && !button.hidden))
           .map(button => ({
+            id:button.id || button.dataset.toolbarAction || button.dataset.toolbarRightAction || button.dataset.menuMode,
+            button,
             label: (button.querySelector('span') || button).textContent.trim(),
             category: button.closest('.app-menu').querySelector('summary').textContent,
             keywords: keywords[button.id || button.dataset.toolbarAction || button.dataset.toolbarRightAction || button.dataset.menuMode],
             run: () => button.click(),
           }));
-        if (activeLanguage === 'markdown') {
-          commands.push({label:t('圖形畫布'), category:t('檢視'), keywords:'mermaid diagram canvas archyne', run: () => byId('open-diagram').click()});
+        if (all || activeLanguage === 'markdown') {
+          commands.push({id:'open-diagram', label:t('圖形畫布'), category:t('檢視'), keywords:'mermaid diagram canvas archyne', run: () => byId('open-diagram').click()});
         }
-        commands.push({label:t('跳到指定行…'), category:t('檢視'), keywords:'go to line column 行號', run: () => statusPosition.click()});
-        commands.push({label:t('切換語言模式…'), category:t('檢視'), keywords:'language mode syntax 語法', run: () => statusLanguage.click()});
+        commands.push({id:'status-position', button:statusPosition, label:t('跳到指定行…'), category:t('檢視'), keywords:'go to line column 行號', run: () => statusPosition.click()});
+        commands.push({id:'document-language', label:t('切換語言模式…'), category:t('檢視'), keywords:'language mode syntax 語法', run: () => statusLanguage.click()});
+        for (const button of document.querySelectorAll('.terminal-actions button')) {
+          if (all || (!byId('terminal-panel').hidden && !button.disabled)) {
+            commands.push({id:button.id, label:button.textContent.trim(), category:t('終端機'), run:() => button.click()});
+          }
+        }
         for (const option of theme.options) {
-          commands.push({label:t('主題：{name}', {name:option.text}), category:t('設定'), keywords:'theme 主题', run: () => {
+          commands.push({id:'theme.' + option.value, label:t('主題：{name}', {name:option.text}), category:t('設定'), keywords:'theme 主题', run: () => {
             theme.value = option.value;
             theme.dispatchEvent(new Event('change'));
           }});
         }
-        return [...commands, ...zoomCommands(), ...macros.commands()];
-      },
+        return [...commands, ...zoomCommands(all), ...macros.commands(all)];
+    };
+    window.asuCommands.mountCommandPalette({
+      launcher,
+      quickLauncher,
+      commands: () => listCommands().filter(command => command.id !== launcher.id),
       documents: () => documents.map(openDocumentResult),
       refreshRecentFiles,
       recentDocuments: () => {
@@ -1339,41 +1410,63 @@
       },
       searchDocument,
     });
+    return listCommands;
   }
 
-  document.addEventListener('keydown', event => {
-    const modifiersMatch = applePlatform ? event.shiftKey && !event.altKey : event.altKey && !event.shiftKey;
-    if (!editor || !workspacePanel || event.isComposing || event.getModifierState('AltGraph') ||
-        !event.ctrlKey || event.metaKey || !modifiersMatch ||
-        document.querySelector('dialog[open]')) return;
-    const button = sidebarShortcuts.get(event.key.toLowerCase());
-    if (!button) return;
-    event.preventDefault();
-    event.stopPropagation();
-    if (!event.repeat) button.click();
-  }, {capture:true});
-  document.addEventListener('keydown', event => {
-    if (!editor || !workspacePanel || event.isComposing || event.getModifierState('AltGraph') || event.metaKey ||
-        document.querySelector('dialog[open]')) return;
-    const tabChord = event.ctrlKey && !event.altKey && event.key === 'Tab';
-    const pageChord = event.altKey && !event.ctrlKey && !event.shiftKey && ['PageUp', 'PageDown'].includes(event.key);
-    const shortcutSettings = event.ctrlKey && !event.altKey && (event.key === '/' || (!event.shiftKey && event.code === 'Slash'));
-    if (!tabChord && !pageChord && !shortcutSettings) return;
-    event.preventDefault();
-    event.stopPropagation();
-    if (event.repeat) return;
-    if (shortcutSettings) byId('menu-shortcut-settings').click();
-    else switchDocument(event.shiftKey || event.key === 'PageUp' ? -1 : 1);
-  }, {capture:true});
-  document.addEventListener('keydown', event => {
-    if (!editor || !((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's')) return;
-    event.preventDefault();
-    if (!document.querySelector('dialog[open]')) save.click();
-  });
-  window.asuEditorShortcuts.mount(() => editor?.getCodeMirror(), fresh, open, statusPosition);
+  function markdownShortcutCommands(cherry) {
+    const mac = applePlatform ? 'Meta' : 'Ctrl';
+    const viewFocused = event => activeLanguage === 'markdown' && editor.getCodeMirror().contentDOM.contains(event.target);
+    const native = [
+      ['indent-left', 1, mac + '+['], ['indent-right', 2, mac + '+]'],
+      ['duplicate-line', 3, mac + '+Shift+D'], ['insert-line-below', 4, mac + '+Enter'],
+      ['move-line-up', 6, applePlatform ? 'Ctrl+Meta+ArrowUp' : 'Ctrl+Shift+ArrowUp'],
+      ['move-line-down', 7, applePlatform ? 'Ctrl+Meta+ArrowDown' : 'Ctrl+Shift+ArrowDown'],
+      ['delete-line', 8, 'Ctrl+Shift+K'], ['select-word-left', 9, 'Ctrl+Shift+ArrowLeft'],
+      ['select-word-right', 10, 'Ctrl+Shift+ArrowRight'],
+      ['delete-word-backward', 11, applePlatform ? 'Alt+Backspace' : 'Ctrl+Backspace'],
+      ['select-line-cursors', 14, mac + '+Shift+L'],
+    ].map(([id, label, nativeKey]) => ({
+      id:'markdown.' + id, label:cherry.locale['shortcutStatic' + label], category:t('編輯指令'),
+      nativeKey, accepts:viewFocused, repeat:true, editorBinding:true,
+      defaultKeys:[nativeKey],
+    }));
+    const tools = new Map();
+    for (const [key, binding] of Object.entries(cherry.toolbar.shortcutKeyMap || {})) {
+      const hookName = typeof binding === 'string' ? binding : binding.hookName;
+      const alias = typeof binding === 'string' ? key : binding.aliasName || '';
+      const hook = cherry.toolbar.menus.hooks[hookName];
+      if (!hook || ['undo', 'redo', 'search', 'fullScreen', 'shortcutKey'].includes(hookName)) continue;
+      const id = 'markdown.' + hookName + (alias && alias !== hookName ? '.' + alias : '');
+      const label = cherry.locale[alias] || cherry.locale[hookName] || alias || hookName;
+      if (!tools.has(id)) {
+        tools.set(id, {id, label, category:t('Markdown 指令'), defaultKeys:[], editorBinding:true,
+          accepts:viewFocused, run:event => hook.fire(event, alias)});
+      }
+      const strokes = key.split('-').map(part => part.replace(/^Control$/, 'Ctrl')
+        .replace(/^Key([A-Z])$/, '$1').replace(/^Digit([0-9])$/, '$1')
+        .replace(/^BracketLeft$/, '[').replace(/^BracketRight$/, ']')
+        .replace(/^Slash$/, '/').replace(/^Backslash$/, '\\')
+        .replace(/^Comma$/, ',').replace(/^Period$/, '.')
+        .replace(/^Semicolon$/, ';').replace(/^Quote$/, "'")
+        .replace(/^Minus$/, '-').replace(/^Equal$/, '='));
+      const shortcut = strokes.join('+');
+      tools.get(id).defaultKeys.push(shortcut === 'Ctrl+M' ? 'Ctrl+M M' : shortcut);
+      delete cherry.toolbar.shortcutKeyMap[key];
+    }
+    for (const [name, hook] of Object.entries(cherry.toolbar.menus.hooks)) {
+      const id = 'markdown.' + name;
+      const label = cherry.locale[name] || hook.dom?.title;
+      if (!label || !hook.dom || tools.has(id) || ['undo', 'redo', 'search', 'fullScreen', 'shortcutKey'].includes(name)) continue;
+      tools.set(id, {id, label, category:t('Markdown 指令'), defaultKeys:[], accepts:viewFocused,
+        run:() => hook.dom.click()});
+    }
+    return [...native, ...tools.values()];
+  }
 
   const {loadMarkdown, mountEditor, addEditorModes} = window.aiwMarkdown;
-  Promise.all([loadMarkdown(), inspectFileFeatures(), draftCache.load()]).then(async ([, , cached]) => {
+  const shortcutConfig = requestAPI('shortcuts').then(response => response.json())
+    .then(keys => ({keys, error:''})).catch(error => ({keys:{}, error:error.message}));
+  Promise.all([loadMarkdown(), inspectFileFeatures(), draftCache.load(), shortcutConfig]).then(async ([, , cached, shortcutSettings]) => {
     activeDocument = restoreDocuments();
     const hasBrowserSession = Boolean(storedSession);
     restoreDiskDrafts(cached);
@@ -1389,7 +1482,8 @@
     const measure = () => {
       const header = document.querySelector('.document-bar').offsetHeight;
       const footer = document.querySelector('footer').offsetHeight;
-      workspace.style.setProperty('--editor-height', Math.max(260, window.innerHeight - header - tabs.offsetHeight - footer - 12) + 'px');
+      const terminalHeight = byId('terminal-panel').hidden ? 0 : byId('terminal-panel').offsetHeight + 8;
+      workspace.style.setProperty('--editor-height', Math.max(terminalHeight ? 180 : 260, window.innerHeight - header - tabs.offsetHeight - footer - terminalHeight - 12) + 'px');
     };
     measure();
     cherry = mountEditor(root, languageFor(activeDocument) === 'markdown' ? activeDocument.markdown : '', 'var(--editor-height)', changed);
@@ -1427,6 +1521,27 @@
     });
     const zoomCommands = window.asuDisplay.mountDisplaySettings(root, () => editor.getCodeMirror().requestMeasure(),
       async () => (await requestAPI('fonts')).json());
+    window.asuTerminal.mount({
+      getGrant:() => activeDocument?.grant,
+      request:async fields => (await requestAPI('terminal/sessions', fields, true)).json(),
+        requestProfiles:async fields => (await requestAPI('terminal/profiles', fields, fields !== undefined)).json(),
+      onLayout:() => {
+        measure();
+        editor.getCodeMirror().requestMeasure();
+      },
+      restoreFocus:() => editor.getCodeMirror().focus(),
+    });
+    const installedTools = await requestAPI('plugins').then(response => response.json()).catch(() => []);
+    const textPlugins = installedTools.map(tool => ({
+      id:'plugin:' + tool.id,
+      label:tool.label,
+      keywords:tool.id,
+      option:tool.options ? {label:t('選項'), choices:tool.options} : undefined,
+      transform:async (text, option) => {
+        const response = await requestAPI('plugins/run', {id:tool.id, text, option}, true);
+        return (await response.json()).text;
+      },
+    }));
     macros = window.asuMacros.mountMacros({
       getView: () => editor.getCodeMirror(),
       getDocument: () => activeDocument,
@@ -1435,6 +1550,7 @@
       confirm:confirmAction,
       openCC: async (text, mode) => (await (await requestAPI('opencc', {text, mode}, true)).json()).text,
       sortLines: async (text, option) => (await nativeTextTool({action:'sort', text, option})).text,
+      textPlugins,
     });
     window.asuTranslation.mount({
       getView: () => editor.getCodeMirror(),
@@ -1459,7 +1575,37 @@
       request: (fields, signal) => requestAPI('ai-write', fields, true, false, signal),
     });
     mountDocumentDiff();
-    mountCommandPalette(zoomCommands);
+    const listCommands = mountCommandPalette(zoomCommands);
+    const markdownCommands = markdownShortcutCommands(cherry);
+    window.asuEditorShortcuts.mount({
+      commands:all => [
+        ...listCommands(all).map(command => ({
+          ...command, editorBinding:['undo', 'redo', 'search'].includes(command.id),
+          accepts:['undo', 'redo', 'search'].includes(command.id) ? event => !event.target.closest?.('.terminal-pane') : undefined,
+        })),
+        ...(all || activeLanguage === 'markdown' ? markdownCommands : []),
+      ],
+      defaults:{
+        ...Object.fromEntries(markdownCommands.map(command => [command.id, command.defaultKeys])),
+        undo:[applePlatform ? 'Meta+Z' : 'Ctrl+Z'],
+        redo:applePlatform ? ['Meta+Shift+Z', 'Meta+Y'] : ['Ctrl+Y', 'Ctrl+Shift+Z'],
+        search:[applePlatform ? 'Meta+F' : 'Ctrl+F'],
+        'new-document':['Ctrl+N'], 'open-document':['Ctrl+O'], 'quick-open':['Ctrl+E'],
+        'save-document':applePlatform ? ['Meta+S', 'Ctrl+S'] : ['Ctrl+S'],
+        'close-document':['Ctrl+W'], 'quit-editor':['Ctrl+Q'], 'shortcut-prefix':['Ctrl+M'],
+        'toggle-terminal':['Ctrl+J'], 'menu-shortcut-settings':['Ctrl+/'],
+        'open-command-palette':applePlatform ? ['Meta+Shift+P', 'Ctrl+Shift+P'] : ['Ctrl+Shift+P'],
+        'next-document':['Ctrl+Tab', 'Alt+PageDown'], 'previous-document':['Ctrl+Shift+Tab', 'Alt+PageUp'],
+        'status-position':['Ctrl+G'],
+        'toggle-outline':[applePlatform ? 'Ctrl+Shift+O' : 'Ctrl+Alt+O'],
+        'toggle-workspace':[applePlatform ? 'Ctrl+Shift+W' : 'Ctrl+Alt+W'],
+        'cursor-j':['Alt+J'], 'cursor-i':['Alt+I'], 'cursor-k':['Alt+K'], 'cursor-l':['Alt+L'],
+        'cursor-h':['Alt+H'], 'cursor-d':['Alt+D'],
+      },
+      getView:() => editor.getCodeMirror(),
+      initial:shortcutSettings,
+      request:async fields => (await requestAPI('shortcuts', fields, true)).json(),
+    });
     const resize = new ResizeObserver(() => {
       measure();
       if (toolbar?.offsetHeight) root.style.setProperty('--task-toolbar-height', toolbar.offsetHeight + 'px');

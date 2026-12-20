@@ -8,38 +8,84 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 )
 
 // ErrUnavailable marks a plugin whose manifest or native payload is absent for this platform.
 var ErrUnavailable = errors.New("plugin unavailable")
 
 type Target struct {
-	Executable string `json:"executable"`
-	ConfigDir  string `json:"configDir,omitempty"`
+	Executable string    `json:"executable"`
+	ConfigDir  string    `json:"configDir,omitempty"`
+	TextTool   *TextTool `json:"-"`
+}
+
+const TextToolProtocol = "asu-text-tool-v1"
+
+type TextTool struct {
+	ID       string            `json:"id"`
+	Protocol string            `json:"protocol"`
+	Label    string            `json:"label"`
+	Options  map[string]string `json:"options,omitempty"`
 }
 
 type manifest struct {
 	Schema    int               `json:"schema"`
 	ID        string            `json:"id"`
 	Platforms map[string]Target `json:"platforms"`
+	TextTool  *TextTool         `json:"textTool,omitempty"`
 }
 
 // Locate reads a manifest next to the host executable or under ASU_PLUGINS_DIR.
 // The caller chooses the supported plugin ID and controls the process arguments.
 func Locate(id string) (Target, error) {
+	dir, err := root()
+	if err != nil {
+		return Target{}, err
+	}
+	return locate(dir, id, runtime.GOOS+"-"+runtime.GOARCH)
+}
+
+func root() (string, error) {
 	dir := os.Getenv("ASU_PLUGINS_DIR")
 	if dir == "" {
 		executable, err := os.Executable()
 		if err != nil {
-			return Target{}, err
+			return "", err
 		}
 		executable, err = filepath.EvalSymlinks(executable)
 		if err != nil {
-			return Target{}, err
+			return "", err
 		}
 		dir = filepath.Join(filepath.Dir(executable), "plugins")
 	}
-	return locate(dir, id, runtime.GOOS+"-"+runtime.GOARCH)
+	return dir, nil
+}
+
+// TextTools returns the compatible installed text transforms.
+func TextTools() ([]TextTool, error) {
+	dir, err := root()
+	if err != nil {
+		return nil, err
+	}
+	tools := []TextTool{}
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, os.ErrNotExist) {
+		return tools, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	for _, entry := range entries {
+		if strings.HasPrefix(entry.Name(), ".") {
+			continue
+		}
+		target, err := Locate(entry.Name())
+		if err == nil && target.TextTool != nil {
+			tools = append(tools, *target.TextTool)
+		}
+	}
+	return tools, nil
 }
 
 func locate(root, id, platform string) (Target, error) {
@@ -89,6 +135,18 @@ func locate(root, id, platform string) (Target, error) {
 		return Target{}, err
 	}
 	target := Target{Executable: executable}
+	if tool := spec.TextTool; tool != nil {
+		if tool.Protocol != TextToolProtocol || strings.TrimSpace(tool.Label) == "" || len(tool.Label) > 200 || len(tool.Options) > 32 {
+			return Target{}, fmt.Errorf("%s has invalid text tool metadata", id)
+		}
+		for option, label := range tool.Options {
+			if strings.TrimSpace(option) == "" || len(option) > 64 || strings.TrimSpace(label) == "" || len(label) > 200 {
+				return Target{}, fmt.Errorf("%s has an invalid text tool option", id)
+			}
+		}
+		tool.ID = id
+		target.TextTool = tool
+	}
 	if platformSpec.ConfigDir != "" {
 		configDir, err := containedPath(dir, platformSpec.ConfigDir)
 		if err != nil {

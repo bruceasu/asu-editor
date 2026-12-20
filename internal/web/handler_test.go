@@ -9,16 +9,76 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"asu-editor"
 )
 
+func TestBundledLanguageCatalog(t *testing.T) {
+	handler := NewHandler(asueditor.Assets())
+	t.Setenv("ASU_LANGUAGES_DIR", t.TempDir())
+	w := httptest.NewRecorder()
+	handler.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/languages.js", nil))
+	payload, ok := strings.CutPrefix(strings.TrimSpace(w.Body.String()), "window.asuLanguageSettings = ")
+	var settings languageSettings
+	if !ok || w.Code != http.StatusOK || json.Unmarshal([]byte(strings.TrimSuffix(payload, ";")), &settings) != nil {
+		t.Fatalf("invalid language catalog response: %d", w.Code)
+	}
+	if settings.SystemLanguage != systemLanguage() {
+		t.Errorf("unexpected system language %q", settings.SystemLanguage)
+	}
+	for _, id := range []string{"zh_CN", "zh_TW", "zh_HK", "ja", "en"} {
+		locale := settings.Catalog[id]
+		if locale.Name == "" || locale.Messages["退出"] == "" || locale.Cherry["shortcutStatic1"] == "" {
+			t.Errorf("incomplete language in catalog: %s", id)
+		}
+	}
+}
+
+func TestReadCompressedLanguagePacks(t *testing.T) {
+	var pack bytes.Buffer
+	writer := gzip.NewWriter(&pack)
+	if _, err := io.WriteString(writer, "name = 'Packed language'\n[messages]\n'退出' = 'Exit'\n"); err != nil {
+		t.Fatal(err)
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+	broken := bytes.Clone(pack.Bytes())
+	broken[len(broken)-1] ^= 1
+	files := fstest.MapFS{
+		"langs/de.toml.gz": {Data: pack.Bytes()},
+		"langs/fr.toml.gz": {Data: pack.Bytes()},
+		"langs/fr.toml":    {Data: []byte("name = 'Editable language'\n")},
+		"langs/it.toml.gz": {Data: broken},
+		"langs/en.toml.gz": {Data: broken},
+	}
+	catalog := map[string]languageFile{
+		"it": {Name: "Bundled Italian"},
+		"en": {Name: "Bundled English"},
+	}
+	readLanguages(files, "langs", catalog)
+	if catalog["de"].Messages["退出"] != "Exit" || catalog["fr"].Name != "Editable language" {
+		t.Fatalf("unexpected language catalog: %+v", catalog)
+	}
+	if _, ok := catalog["it"]; ok {
+		t.Fatal("loaded a gzip language file with an invalid checksum")
+	}
+	if catalog["en"].Name != "Bundled English" {
+		t.Fatal("invalid English override removed the built-in fallback")
+	}
+}
+
 func TestReleaseDocumentsServeOnlyPublicReleaseFiles(t *testing.T) {
 	handler := NewHandler(asueditor.Assets())
-	for _, name := range []string{"docs/usage.md", "docs/Change", "COPYRIGHT.md", "config.example.toml", "licenses/archyne.NOTICE"} {
+	for _, name := range []string{"docs/usage.md", "docs/ChangeLog", "docs/Change", "COPYRIGHT.md", "config.example.toml", "licenses/archyne.NOTICE"} {
 		w := httptest.NewRecorder()
 		handler.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/release/"+name, nil))
-		expected, err := asueditor.Assets().ReadFile(name)
+		asset := name
+		if name == "docs/Change" {
+			asset = "docs/ChangeLog"
+		}
+		expected, err := asueditor.Assets().ReadFile(asset)
 		if err != nil || w.Code != http.StatusOK || !bytes.Equal(w.Body.Bytes(), expected) ||
 			w.Header().Get("Content-Type") != "text/plain; charset=utf-8" {
 			t.Errorf("release file %s was not served verbatim as text: %v", name, err)

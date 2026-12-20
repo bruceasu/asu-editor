@@ -35,6 +35,7 @@ type workspaceRequest struct {
 	Path        string   `json:"path"`
 	Name        string   `json:"name"`
 	Grants      []string `json:"grants"`
+	OpenGrants  []string `json:"openGrants"`
 }
 
 type workspaceEntry struct {
@@ -51,12 +52,13 @@ type workspaceChange struct {
 }
 
 type workspaceResponse struct {
-	Workspaces []workspace                `json:"workspaces"`
-	Selected   string                     `json:"selected,omitempty"`
-	Entries    []workspaceEntry           `json:"entries,omitempty"`
-	Document   *documentFile              `json:"document,omitempty"`
-	Changes    map[string]workspaceChange `json:"changes,omitempty"`
-	Warning    string                     `json:"warning,omitempty"`
+	Workspaces       []workspace                `json:"workspaces"`
+	Selected         string                     `json:"selected,omitempty"`
+	Entries          []workspaceEntry           `json:"entries,omitempty"`
+	Document         *documentFile              `json:"document,omitempty"`
+	Changes          map[string]workspaceChange `json:"changes,omitempty"`
+	Warning          string                     `json:"warning,omitempty"`
+	WorkspaceChanged bool                       `json:"workspaceChanged,omitempty"`
 }
 
 func (api *fileAPI) serveWorkspaces(w http.ResponseWriter, r *http.Request) {
@@ -341,6 +343,11 @@ func (api *fileAPI) workspaceActionWithSelection(req workspaceRequest, paths []s
 	if req.Action == "list" {
 		return response, nil
 	}
+	if req.Action == "closeFiles" {
+		changed, err := api.removeClosedWorkspaceFiles(settings, req.Grants, req.OpenGrants)
+		response.WorkspaceChanged = changed
+		return response, err
+	}
 	if req.Action == "create" || openFolder {
 		if openFolder && len(paths) != 1 {
 			return response, errors.New("select one folder")
@@ -418,6 +425,43 @@ func (api *fileAPI) workspaceActionWithSelection(req workspaceRequest, paths []s
 	}
 	response.Workspaces = settings.Workspaces
 	return response, api.saveWorkspaces(settings)
+}
+
+// A closed file can remove a direct reference from the default workspace.
+func (api *fileAPI) removeClosedWorkspaceFiles(settings workspaceSettings, grants, openGrants []string) (bool, error) {
+	item := &settings.Workspaces[0]
+	if len(item.Paths) == 0 || len(grants) == 0 {
+		return false, nil
+	}
+	pathsFor := func(grants []string) []string {
+		var paths []string
+		for _, grant := range grants {
+			path, err := api.resolve(grant)
+			if err != nil {
+				continue
+			}
+			paths = append(paths, path)
+			if resolved, err := filepath.EvalSymlinks(path); err == nil && !sameWorkspacePath(path, resolved) {
+				paths = append(paths, resolved)
+			}
+		}
+		return paths
+	}
+	closed, open := pathsFor(grants), pathsFor(openGrants)
+	hasPath := func(paths []string, path string) bool {
+		return slices.ContainsFunc(paths, func(candidate string) bool { return sameWorkspacePath(candidate, path) })
+	}
+	before := len(item.Paths)
+	item.Paths = slices.DeleteFunc(item.Paths, func(path string) bool {
+		return hasPath(closed, path) && !hasPath(open, path)
+	})
+	if len(item.Paths) == before {
+		return false, nil
+	}
+	if err := api.saveWorkspaces(settings); err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 func (api *fileAPI) workspaceFileAction(req workspaceRequest, settings workspaceSettings, item *workspace, response workspaceResponse) (workspaceResponse, error) {

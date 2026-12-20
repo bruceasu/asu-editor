@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -47,7 +48,7 @@ func chromiumCandidates() []chromiumBrowser {
 	return result
 }
 
-func runDesktopWindow(address string, setPID func(uint32)) (bool, error) {
+func runDesktopWindow(ctx context.Context, address string, setPID func(uint32)) (bool, error) {
 	if os.Getenv("DISPLAY") == "" && os.Getenv("WAYLAND_DISPLAY") == "" {
 		return false, nil
 	}
@@ -62,7 +63,7 @@ func runDesktopWindow(address string, setPID func(uint32)) (bool, error) {
 			failures = append(failures, err)
 			continue
 		}
-		command := exec.Command(browser.path, chromiumArgs(address, profile)...)
+		command := exec.CommandContext(ctx, browser.path, chromiumArgs(address, profile)...)
 		if err := command.Start(); err != nil {
 			failures = append(failures, fmt.Errorf("%s: %w", browser.name, err))
 			continue

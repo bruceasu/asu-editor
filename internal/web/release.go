@@ -25,6 +25,9 @@ func buildVersion() string {
 }
 
 func (h *editorHandler) serveRelease(w http.ResponseWriter, r *http.Request, name string) {
+	if name == "docs/Change" {
+		name = "docs/ChangeLog"
+	}
 	if !fs.ValidPath(name) {
 		http.NotFound(w, r)
 		return
@@ -41,7 +44,7 @@ func (h *editorHandler) serveRelease(w http.ResponseWriter, r *http.Request, nam
 		return
 	}
 	switch name {
-	case "config.example.toml", "COPYRIGHT.md", "docs/usage.md", "docs/Change":
+	case "config.example.toml", "COPYRIGHT.md", "docs/usage.md", "docs/ChangeLog":
 	default:
 		if !strings.HasPrefix(name, "licenses/") {
 			http.NotFound(w, r)

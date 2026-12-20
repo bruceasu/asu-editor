@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-Hant">
+<html lang="zh-HK">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -7,8 +7,11 @@
   <link rel="icon" type="image/vnd.microsoft.icon" href="/favicon.ico">
   <link rel="stylesheet" href="/editor.css">
   <link rel="stylesheet" href="/workspace.css">
+  <link rel="stylesheet" href="/ui/vendor/xterm-6.0.0/xterm.css">
+  <link rel="stylesheet" href="/terminal.css">
   <link rel="stylesheet" href="/ui/editor-theme.css">
   <link rel="stylesheet" href="/ui/cherry-toolbar-icons.css">
+  <script src="/languages.js" defer></script>
   <script src="/i18n.js" defer></script>
   <script src="/ui/editor-shortcuts.js" defer></script>
   <script src="/ui/markdown-editor.js" defer></script>
@@ -21,9 +24,12 @@
   <script src="/ai-translation.js" defer></script>
   <script src="/ai-writing.js" defer></script>
   <script src="/macros.js" defer></script>
+  <script src="/terminal-profiles.js" defer></script>
+  <script src="/terminal.js" defer></script>
   <script src="/editor.js" defer></script>
 </head>
 <body>
+  <p id="editor-exited" hidden>ASU Editor 已退出。</p>
   <header class="document-bar">
     <h1>ASU Editor</h1>
     <nav class="app-menu-bar" id="app-menu-bar" aria-label="主選單" inert>
@@ -33,6 +39,8 @@
           <button id="new-document" type="button" disabled aria-keyshortcuts="Control+N"><span>新增</span><kbd>Ctrl+N</kbd></button>
           <button id="open-document" type="button" disabled aria-keyshortcuts="Control+O"><span>開啟…</span><kbd>Ctrl+O</kbd></button>
           <button id="quick-open" type="button" aria-haspopup="dialog" aria-controls="command-palette" aria-keyshortcuts="Control+E"><span>快速開啟…</span><kbd>Ctrl+E</kbd></button>
+          <button id="close-document" type="button"><span>關閉文件</span><kbd>Ctrl+W</kbd></button>
+          <button id="quit-editor" type="button"><span>退出</span><kbd>Ctrl+Q</kbd></button>
           <button id="open-with-encoding" type="button">指定編碼開啟…</button>
           <hr>
           <button id="save-document" type="button" disabled><span>儲存</span><kbd id="save-shortcut">Ctrl+S</kbd></button>
@@ -70,6 +78,7 @@
           <button type="button" data-menu-mode="edit&amp;preview" aria-pressed="false">雙欄模式</button>
           <button class="menu-toggle" id="toggle-line-numbers" type="button" aria-controls="markdown" aria-pressed="true">顯示行號</button>
           <button type="button" data-toolbar-right-action="fullScreen">禪模式</button>
+          <button id="toggle-terminal" type="button" aria-expanded="false" aria-controls="terminal-panel" aria-keyshortcuts="Control+J"><span>終端機</span><kbd>Ctrl+J</kbd></button>
           <hr>
           <button id="next-document" type="button" disabled aria-keyshortcuts="Control+Tab Alt+PageDown"><span>下一個文件分頁</span><kbd>Ctrl+Tab</kbd></button>
           <button id="previous-document" type="button" disabled aria-keyshortcuts="Control+Shift+Tab Alt+PageUp"><span>上一個文件分頁</span><kbd>Ctrl+Shift+Tab</kbd></button>
@@ -87,7 +96,9 @@
         <summary>設定</summary>
         <div class="app-menu-panel">
           <label class="app-menu-field">介面語言 <select id="interface-language">
-            <option value="zh-Hant" translate="no">繁體中文</option>
+            <option value="zh_HK" translate="no">繁體中文（香港）</option>
+            <option value="zh_TW" translate="no">繁體中文（臺灣）</option>
+            <option value="zh_CN" translate="no">简体中文</option>
             <option value="en" translate="no">English</option>
             <option value="ja" translate="no">日本語</option>
           </select></label>
@@ -230,6 +241,44 @@
       <button type="button" class="btn" id="open-diagram">圖形畫布</button>
     </div>
   </main>
+  <section id="terminal-panel" aria-label="終端機" hidden>
+    <div class="terminal-toolbar">
+      <div id="terminal-tabs" aria-label="終端機分頁"></div>
+      <div class="terminal-actions">
+        <select id="terminal-profile" aria-label="終端機設定檔" disabled></select>
+        <button class="btn terminal-tool" id="terminal-new" type="button" aria-label="新增終端機"><span class="terminal-icon terminal-add" aria-hidden="true"></span><span class="terminal-tip" aria-hidden="true">新增終端機</span></button>
+        <button class="btn terminal-tool" id="terminal-split-side" type="button" aria-label="左右分屏"><span class="terminal-icon terminal-split-side" aria-hidden="true"></span><span class="terminal-tip" aria-hidden="true">左右分屏</span></button>
+        <button class="btn terminal-tool" id="terminal-split-stack" type="button" aria-label="上下分屏"><span class="terminal-icon terminal-split-stack" aria-hidden="true"></span><span class="terminal-tip" aria-hidden="true">上下分屏</span></button>
+        <button class="btn terminal-tool" id="terminal-close" type="button" aria-label="關閉目前終端機"><span class="terminal-icon terminal-close" aria-hidden="true"></span><span class="terminal-tip" aria-hidden="true">關閉目前終端機</span></button>
+        <button class="btn terminal-tool" id="terminal-manage-profiles" type="button" aria-label="管理終端機設定檔" aria-haspopup="dialog"><span class="terminal-icon terminal-profile-settings" aria-hidden="true"></span><span class="terminal-tip" aria-hidden="true">管理終端機設定檔</span></button>
+        <button class="btn terminal-tool" id="terminal-hide" type="button" aria-label="隱藏終端機"><span class="terminal-icon terminal-hide" aria-hidden="true"></span><span class="terminal-tip" aria-hidden="true">隱藏終端機</span></button>
+      </div>
+    </div>
+    <div id="terminal-groups"></div>
+    <p id="terminal-status" role="status" hidden></p>
+  </section>
+  <dialog class="editor-dialog" id="terminal-profile-dialog" aria-labelledby="terminal-profile-title">
+    <div class="terminal-profile-heading">
+      <h2 id="terminal-profile-title">管理終端機設定檔</h2>
+      <button class="btn" type="button" id="terminal-profile-done">關閉</button>
+    </div>
+    <label class="field">預設終端機設定檔 <select id="terminal-profile-default"></select></label>
+    <label class="field">編輯設定檔 <select id="terminal-profile-edit"></select></label>
+    <form id="terminal-profile-form">
+      <label class="field">選擇範本 <select id="terminal-profile-template"></select></label>
+      <label class="field">設定檔 ID <input id="terminal-profile-id" required maxlength="64" placeholder="ubuntu"></label>
+      <label class="field">顯示名稱 <input id="terminal-profile-name" placeholder="Ubuntu"></label>
+      <label class="field">執行檔 <input id="terminal-profile-exe" required placeholder="wsl.exe"></label>
+      <label class="field">參數（JSON 陣列） <input id="terminal-profile-args" placeholder='["--distribution", "Ubuntu"]'></label>
+      <label class="field">起始目錄 <input id="terminal-profile-directory"></label>
+      <p>留空時用目前文件嘅目錄，冇本機文件就用使用者主目錄。</p>
+      <div class="dialog-actions">
+        <button type="button" class="btn" id="terminal-profile-remove">刪除設定檔</button>
+        <button class="btn primary" type="submit">儲存</button>
+      </div>
+    </form>
+    <p id="terminal-profile-status" role="status"></p>
+  </dialog>
   <div class="workspace-context-menu" id="workspace-context-menu" role="menu" aria-label="工作區操作" hidden>
     <button type="button" role="menuitem" tabindex="-1" data-scope="entry" data-icon="open" id="workspace-open-entry">開啟</button>
     <button type="button" role="menuitem" tabindex="-1" data-scope="folder" data-icon="file-add" id="workspace-new-file">新建檔案…</button>
@@ -261,6 +310,7 @@
       </label>
       <button id="document-language" class="status-control" type="button" aria-haspopup="dialog" title="切換語言模式…" disabled>—</button>
     </div>
+    <span id="shortcut-prefix-status" role="status" hidden></span>
   </footer>
   <dialog class="editor-dialog" id="status-position-dialog" aria-labelledby="status-position-title">
     <form method="dialog">
@@ -380,6 +430,26 @@
       </div>
     </form>
   </dialog>
+  <dialog class="editor-dialog" id="unsaved-document" role="alertdialog" aria-labelledby="unsaved-title" aria-describedby="unsaved-message">
+    <form method="dialog">
+      <h2 id="unsaved-title">儲存變更？</h2>
+      <p id="unsaved-message"></p>
+      <div class="dialog-actions">
+        <button class="btn" value="cancel" autofocus>取消</button>
+        <button class="btn" value="discard">唔儲存</button>
+        <button class="btn primary" value="save">儲存</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog class="editor-dialog" id="shortcut-settings" aria-labelledby="shortcut-settings-title">
+    <div class="shortcut-settings-heading">
+      <h2 id="shortcut-settings-title">快捷鍵設定</h2>
+      <form method="dialog"><button class="btn" autofocus>關閉</button></form>
+    </div>
+    <label class="field">搜尋指令 <input id="shortcut-search" type="search"></label>
+    <p id="shortcut-status" role="status"></p>
+    <div id="shortcut-rows"></div>
+  </dialog>
   <dialog class="editor-dialog" id="workspace-dialog" aria-labelledby="workspace-dialog-title">
     <form method="dialog">
       <h2 id="workspace-dialog-title"></h2>
@@ -400,7 +470,7 @@
       </dl>
       <ul class="about-links">
         <li><a href="/release/docs/usage.md" target="_blank" rel="noopener">使用指南</a></li>
-        <li><a href="/release/docs/Change" target="_blank" rel="noopener">更新記錄</a></li>
+        <li><a href="/release/docs/ChangeLog" target="_blank" rel="noopener">更新記錄</a></li>
         <li><a href="/release/COPYRIGHT.md" target="_blank" rel="noopener">版權及第三方授權</a></li>
         <li><a href="/release/config.example.toml" download="config.example.toml">下載設定範例</a></li>
       </ul>

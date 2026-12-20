@@ -11,13 +11,13 @@
 | 增加 Markdown 語法或圖塊 | [`public/ui/markdown-editor.js`](../public/ui/markdown-editor.js) | 影響 Markdown 的解析或預覽。 |
 | 呼叫本機命令、讀寫檔案 | [`internal/documents/`](../internal/documents/) 及前端呼叫位置 | 需要 Go 後端；瀏覽器 JavaScript 不可直接執行本機程式。 |
 
-`public/` 的 JavaScript 管理介面與編輯器；Go 管理本機 API。`plugins/*/plugin.json` 用來定位已由 Go 程式支援的本機工具；單獨新增 manifest 不會自動產生選單或令新工具可用。需要無障礙名稱、翻譯、主題或快捷鍵時，亦要一併更新對應介面。
+`public/` 嘅 JavaScript 管理介面與編輯器，Go 管理本機 API。`plugins/*/plugin.json` 用來定位本機工具。有 `textTool` 宣告嘅插件會出現喺文字工具同命令面板。新增應用程式原生指令、翻譯、主題或快捷鍵時，更新對應介面。
 
 ## 開發與重新建置
 
 1. 在專案根目錄執行 `go run ./cmd/asu-editor`。網頁資產在 Go 程式啟動時嵌入；修改 `public/` 後要停止並重新執行，然後重新整理視窗。
-2. Windows 可執行 `powershell -File tools/package-windows-opencc.ps1 -IncludeLocalTools`；Linux 可執行 `sh tools/package-linux.sh amd64` 或 `sh tools/package-linux.sh arm64`。打包腳本會重新壓縮網頁資產，輸出到 `dist/`。目標已存在時請指定新的輸出位置。
-3. 若手動使用 `-tags compressed` 建置，**每次修改 `public/` 後都要先執行** `go run ./tools/pack-assets`，否則會打包舊的 `public-assets.zip`。一般 `go run` 無須執行此步。
+2. Windows 可執行 `& ./tools/package-windows.ps1 -IncludeLocalTools` 生成 ZIP。Linux 可執行 `sh tools/package-linux.sh amd64` 或 `sh tools/package-linux.sh arm64` 生成 `.tar.gz`。打包腳本會重新壓縮網頁資產，輸出到 `dist/`。目標已存在時請指定新的輸出位置。
+3. 若手動使用 `-tags compressed` 建置，修改 `public/` 或 `languages/` 後要先執行 `go run ./tools/pack-assets` 更新 `public-assets.zip`。一般 `go run` 無須執行此步。
 4. Windows 可攜套件要保留 `asu-editor.exe` 同層的 `plugins/`；Linux 解壓後亦要保留同層 `plugins/`。插件尋找方式見下方。
 
 ## 以「插入腳註」了解 Markdown 工具列
@@ -93,10 +93,34 @@
    'go-document-start': 'start top beginning 文件開頭',
    ```
 
-4. 在 `public/i18n.js` 加入 `前往文件開頭|Go to Start of Document|文書の先頭へ移動`，使介面切換語言後也有對應標籤。
+4. 喺各個 `languages/*.toml` 嘅 `[messages]` 加入 `"前往文件開頭"` 嘅翻譯，使介面切換語言後也有對應標籤。
 5. 執行 `go run ./cmd/asu-editor`，開一份多行文件，將游標移到中間。先用選單執行一次，再用 `Ctrl+Shift+P` 搜尋 `top` 執行一次。檢查游標位置同文字內容。亦可以喺預覽模式試一次，確認會切返編輯畫面。
 
-如果只想加入命令面板，可以喺同一個 `mountCommandPalette()` 加一個有 `label`、`category`、`run` 嘅指令物件。`keywords` 同 `detail` 分別提供搜尋別名同附加顯示文字。需要快捷鍵時，沿用 [`editor.js`](../public/editor.js) 嘅鍵盤事件入口，並更新選單上嘅 `<kbd>` 同 `aria-keyshortcuts`。檢查輸入法組字、已開啟對話框同瀏覽器保留鍵嘅情況。
+如果只想加入命令面板，可以喺同一個 `mountCommandPalette()` 加一個有穩定 `id`、`label`、`category`、`run` 嘅指令物件。`keywords` 同 `detail` 分別提供搜尋別名同附加顯示文字。快捷鍵設定會列出有 ID 嘅指令。如需預設按鍵，喺 [`editor.js`](../public/editor.js) 嘅 `defaults` 登記同一個 ID。
+
+## 加入介面語言
+
+語言原檔喺 [`languages/`](../languages/)，包括 `zh_CN.toml`、`zh_TW.toml`、`zh_HK.toml`、`ja.toml` 同 `en.toml`。Windows 同 Linux 發行包使用 `.toml.gz`。要為已安裝嘅 ASU Editor 加語言，可以喺執行檔旁邊嘅 `languages/` 放入例如 `fr.toml` 或 `fr.toml.gz`，再重新載入頁面。同一目錄有同名嘅兩個格式時，優先用純文字檔。開發時可用 `ASU_LANGUAGES_DIR` 指定另一個語言目錄。
+
+未設定介面語言時，ASU Editor 會先探測系統顯示語言。系統語言冇對應語言包，或者已選嘅語言包載入失敗，介面就用英文。已儲存嘅語言設定會保留，修復語言包後重新載入就可以恢復。
+
+```toml
+name = "Français"
+cherry_base = "en_US"
+
+[messages]
+"文件" = "Fichier"
+"退出" = "Quitter"
+"要先儲存「{name}」嘅變更嗎？" = "Enregistrer les modifications de « {name} » ?"
+
+[source]
+"Find" = "Rechercher"
+
+[cherry]
+bold = "Gras"
+```
+
+`name` 會喺語言選單顯示。`[messages]` 用程式中 `t()` 嘅原文作鍵，翻譯時保留 `{name}` 等參數。`[source]` 同 `[cherry]` 可以補充原始碼編輯器同 Markdown 工具列嘅譯文。未譯嘅應用程式字串會用英文。
 
 ## Markdown 語法或渲染
 
@@ -107,16 +131,67 @@
 ## 需要本機檔案或 Go API 嘅功能
 
 1. 揀現有 API 邊界。文件操作放 [`internal/documents/handler.go`](../internal/documents/handler.go)，工作區放 [`workspaces.go`](../internal/documents/workspaces.go)，編碼放 [`internal/textencoding/encoding.go`](../internal/textencoding/encoding.go)。加 action 時可以重用原有請求驗證及錯誤處理。
-2. 由 [`public/editor.js`](../public/editor.js) 嘅 `requestAPI()` 發請求。用 `fileRequest()` 調用文件 action，可以沿用 `204` 取消結果同錯誤顯示。帶本機副作用嘅文件操作通常經 `runFileOperation()` 執行，令按鈕禁用狀態同錯誤提示一致。
+2. 由 [`public/editor.js`](../public/editor.js) 嘅 `requestAPI()` 發請求。文件操作用 `fileRequest(action, fields)`，收到 `null` 就當成使用者取消。用 `runFileOperation()` 包住文件操作，沿用控制項狀態同錯誤提示。請求欄位、回應格式同狀態碼見 [文件操作協議](design.md#文件操作協議)。
 3. 驗證操作所需權限同資料。文件存檔沿用 `grant` 同 `revision`，工作區磁碟操作沿用成員路徑檢查。涉及刪除或丟棄草稿時，重用 `confirmAction()`。
 4. 跑 `go test ./...`。如果改動檔案寫入，喺暫存目錄試正常操作、取消、版本衝突及失敗後嘅狀態。涉及系統選檔或提權時，分別喺 Windows 同 Linux 驗證平台行為。
 
-## 由插件提供本機工具
+## 本機 CLI 插件協議
 
-[`plugins/opencc/plugin.json`](../plugins/opencc/plugin.json) 係目前嘅試點。`schema` 同 `id` 用嚟核對 manifest，`platforms` 以 `GOOS-GOARCH` 揀對應嘅 `executable` 同可選 `configDir`。兩個路徑都相對於插件目錄。執行檔喺自己同層嘅 `plugins/` 搵 manifest，開發時可用 `ASU_PLUGINS_DIR` 明確指定根目錄。
+插件放喺 `<插件根目錄>/<id>/plugin.json`，預設根目錄係 ASU Editor 執行檔旁邊嘅 `plugins/`。開發時可設 `ASU_PLUGINS_DIR` 指向專案嘅 `plugins/`，例如用 `go run` 時。以下係 `plugins/mytool/plugin.json` 嘅範例。
 
-[`internal/plugins/locator.go`](../internal/plugins/locator.go) 負責查找同檢查路徑。實際操作由 Go 嘅工具 adapter 註冊，adapter 決定可接受嘅參數同點樣處理結果。OpenCC adapter 仍然經 `/api/opencc` 接收文字同轉換模式，命令面板及 Macro 可以沿用原有指令。
+```json
+{
+  "schema": 1,
+  "id": "mytool",
+  "textTool": {
+    "protocol": "asu-text-tool-v1",
+    "label": "轉換大小寫",
+    "options": {"lower": "轉做細楷", "upper": "轉做大楷"}
+  },
+  "platforms": {
+    "windows-amd64": {"executable": "windows-amd64/mytool.exe"},
+    "linux-amd64": {"executable": "linux-amd64/mytool"},
+    "linux-arm64": {"executable": "linux-arm64/mytool"}
+  }
+}
+```
 
-[`internal/documents/native_tools.go`](../internal/documents/native_tools.go) 示範三種回傳方式。sort 回傳取代文字並接上 Macro，diff 回傳可展示嘅比較結果，ctags 就回傳有名稱、類型及行號嘅符號清單。暫存輸入、程序參數同退出碼由固定 adapter 處理。
+`schema` 必須係數字 `1`，`id` 必須同 adapter 查找嘅 ID 一致。平台鍵用 Go 嘅 `GOOS-GOARCH`。每個支援平台要有 `executable`，有設定或資料目錄時可加 `configDir`。兩個路徑都相對於插件目錄，解開符號連結後亦要留喺目錄內。`executable` 要係普通檔案，`configDir` 要係目錄。Linux 嘅 CLI 要有執行權限。查找同驗證見 [`locator.go`](../internal/plugins/locator.go)。
+
+### 內建工具嘅輸入同輸出
+
+內建工具嘅 Go adapter 各自定義參數、暫存檔、輸出同退出碼。現有 adapter 用暫存檔傳入文字，讀取 UTF-8 stdout，並以 stderr 提供錯誤資訊。執行上限係 15 秒。sort、diff 同 ctags 喺插件缺失時會試 `PATH`。OpenCC 則依次用 `ASU_OPENCC`、平台插件、`PATH`。
+
+| 入口 | 請求 JSON | CLI 同成功回應 |
+| --- | --- | --- |
+| `POST /api/opencc` | `{text, mode}`，`mode` 可用 `s2t`、`t2s`、`s2hk`、`s2tw`、`s2twp`。 | OpenCC 用 `-c <mode>.json -i <暫存檔>`，有 `configDir` 時由該目錄取設定。回 `{text}`。 |
+| `POST /api/text-tools` | `{action:"sort", text, option}`。 | GNU sort 讀取暫存檔。選項可用 `ascending`、`descending`（`-r`）、`unique`（`-u`）、`numeric`（`-n`）。回 `{text}`。 |
+| `POST /api/text-tools` | `{action:"diff", baseline, text}`。 | GNU diff 用 `-u` 比較兩個暫存檔。退出碼 `0` 代表相同，`1` 且冇 stderr 代表有差異。回 `{text, different}`。 |
+| `POST /api/text-tools` | `{action:"symbols", text, option}`，`option` 係程式語言代碼。 | Universal Ctags 讀暫存來源檔，Go 從輸出取符號資料。回 `{symbols:[{name, kind?, line}]}`，`line` 由 1 開始。 |
+
+### 加入自己嘅插件
+
+**加入文字工具**可以直接用 `textTool`。放入 manifest 同當前平台嘅可執行檔，再重新載入編輯器。工具會喺「工具 → 文字工具」同命令面板出現，選項同名稱由 manifest 提供，可以錄入 Macro。可以省略 `options` 以提供單一操作。只應安裝信任嘅插件，CLI 以 ASU Editor 嘅帳戶權限執行。
+
+| `asu-text-tool-v1` | 契約 |
+| --- | --- |
+| 啟動 | Go 直接執行 manifest 嘅 CLI，工作目錄係 CLI 所在目錄。有設定目錄時會提供 `ASU_PLUGIN_CONFIG_DIR`。 |
+| stdin | 一個 UTF-8 JSON 物件，例如 `{"protocol":"asu-text-tool-v1","text":"Hello","option":"upper"}`。選項須同 manifest 一致。讀到 EOF 後處理。 |
+| stdout | 輸出一個 UTF-8 JSON 物件。成功用 `{"text":"HELLO"}`，已識別嘅失敗可用 `{"message":"錯誤訊息"}`，兩種回應都以狀態 0 結束。 |
+| stderr 同退出碼 | 診斷訊息寫 stderr。非零退出碼會令操作失敗，有 stderr 時優先顯示該訊息。 |
+| 限制 | 每次調用最多 15 秒，輸入同輸出文字各最多 16 MiB，文字不可含 NUL。 |
+
+**替換現有工具**時，沿用現有 ID 同平台 manifest，放入同 CLI 契約相容嘅程式。例如替換 `sort` 要接受上表嘅 GNU sort 參數。需要新嘅特權操作或自訂 UI 時，按功能加 Go 同前端介面。
+
+開發時可用 `ASU_PLUGINS_DIR` 指向測試插件目錄。分發自訂工具時可以直接交付插件目錄。隨 ASU Editor 一齊發行時，要將執行檔、設定、運行庫同授權文件加入打包流程，並喺 Linux tarball 核對執行權限。[Linux 插件組裝](../tools/linux-plugins/main.go) · [tarball 權限](../tools/pack-linux-archive/main.go)
+
+由專案根目錄用 PowerShell 啟動開發版時，可以咁指定插件根目錄。
+
+```powershell
+$env:ASU_PLUGINS_DIR = (Resolve-Path ./plugins).Path
+go run ./cmd/asu-editor
+```
+
+Linux 或其他 POSIX shell 可以用 `ASU_PLUGINS_DIR="$PWD/plugins" go run ./cmd/asu-editor`。
 
 相關背景見 [設計](design.md)，啟動同操作見 [Usage](usage.md)。

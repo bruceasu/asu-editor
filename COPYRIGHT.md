@@ -11,6 +11,8 @@ ASU Editor 原有程式同文件嘅版權歸各自權利人所有。發行包所
 | KaTeX 0.19.1（含字體） | [KaTeX LICENSE](licenses/katex.LICENSE) |
 | SQL Formatter 15.8.2 | [SQL Formatter LICENSE](licenses/sql-formatter.LICENSE) |
 | CodeMirror 編輯器及其相依元件 | [CodeMirror 授權及版權](licenses/source-editor.LICENSES.txt) |
+| xterm.js 6.0.0 及 FitAddon 0.11.0 | [xterm.js LICENSE](licenses/xterm.LICENSE)、[FitAddon LICENSE](licenses/xterm-addon-fit.LICENSE) |
+| 終端機後端相依元件 | [ConPTY wrapper LICENSE](licenses/conpty.LICENSE)、[Go PTY LICENSE](licenses/creack-pty.LICENSE)、[Gorilla WebSocket LICENSE](licenses/gorilla-websocket.LICENSE) |
 | Archyne 圖形畫布及其相依元件 | [Archyne LICENSE](licenses/archyne.LICENSE)、[NOTICE](licenses/archyne.NOTICE)、[第三方元件清單](licenses/archyne.THIRD-PARTY-NOTICES.md) |
 | Go 標準程式庫 | [Go LICENSE](licenses/go.LICENSE)、[PATENTS](licenses/go.PATENTS) |
 | `golang.org/x/net`、`x/sys`、`x/text` | [Go x LICENSE](licenses/golang-x.LICENSE)、[PATENTS](licenses/golang-x.PATENTS) |

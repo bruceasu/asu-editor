@@ -44,6 +44,10 @@ func (h *editorHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	name := strings.TrimPrefix(r.URL.Path, "/")
+	if name == "languages.js" {
+		h.serveLanguages(w, r)
+		return
+	}
 	if releaseName, ok := strings.CutPrefix(name, "release/"); ok {
 		h.serveRelease(w, r, releaseName)
 		return

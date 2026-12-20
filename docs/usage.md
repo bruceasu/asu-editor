@@ -25,7 +25,7 @@ go run ./cmd/asu-editor
 
 Windows 若要自行建置沒有命令列視窗的版本，請用 `go build -trimpath -ldflags "-H=windowsgui" -o asu-editor.exe ./cmd/asu-editor`。
 
-發行包會自動壓縮內嵌資源。自行建置壓縮版時，先執行 `go run ./tools/pack-assets`，再加 `-tags compressed` 建置；修改 `public/` 後要重新執行打包命令。
+發行包會自動壓縮內嵌資源同語言檔。自行建置壓縮版時，先執行 `go run ./tools/pack-assets`，再加 `-tags compressed` 建置。修改 `public/` 或 `languages/` 後要重新執行打包命令。
 
 Linux 在 Chromium App 不可用時以 `xdg-open` 開瀏覽器，系統檔案視窗用 Zenity 或 KDialog，管理員儲存用 `pkexec`。缺少桌面選檔工具時，可以用瀏覽器選檔及下載。
 
@@ -54,11 +54,27 @@ Markdown 工具列的「插入腳註」會在游標或選取文字後加入腳�
 | Quick Open | `Ctrl+E` 或「文件 → 快速開啟」。可按檔名或路徑搜尋。 |
 | 下一個／上一個文件分頁 | `Ctrl+Tab`／`Ctrl+Shift+Tab`，備用 `Alt+PageDown`／`Alt+PageUp`，亦可用「檢視」選單。 |
 | 儲存 | `Ctrl+S`（macOS 亦可用 `⌘S`），或「文件 → 儲存」。 |
+| 關閉目前文件分頁 | `Ctrl+W` 或「文件 → 關閉文件」。有變更時，可揀儲存、唔儲存或取消。儲存失敗或者取消另存時，分頁會保留。 |
+| 退出 | `Ctrl+Q` 或「文件 → 退出」。退出前會逐份確認未儲存文件。 |
 | 快捷鍵設定 | `Ctrl+/` 或「設定 → 快捷鍵設定」。 |
+| 兩段式快捷鍵 | 先按 `Ctrl+M`，放手後兩秒內按下一組鍵。按 `Esc` 取消。 |
 | 顯示／隱藏右邊大綱 | `Ctrl+Alt+O`（macOS 用 `Control+Shift+O`），或「檢視 → 標題大綱」。 |
 | 顯示／隱藏左邊工作區 | `Ctrl+Alt+W`（macOS 用 `Control+Shift+W`），或「工作區 → 顯示工作區」。 |
 
 命令面板支援搜尋功能同已開啟文件。輸入 `/關鍵字` 再按 `Enter`，就會用編輯器嘅搜尋功能查找目前文件內容。命令面板同 Quick Open 都可以用方向鍵選擇，按 `Enter` 執行，按 `Esc` 關閉。如果瀏覽器攔截快捷鍵，可以用表入面嘅選單入口。
+
+快捷鍵設定入面可以按指令名、指令 ID 或按鍵搜尋。每個指令可綁多組按鍵，按按鍵旁邊嘅「×」可以逐個移除。「恢復預設」會還原該指令嘅預設值。用介面修改會寫入 `~/.config/asu-edit/config.toml`，Windows 用 `%USERPROFILE%\.config\asu-edit\config.toml`。亦可以直接修改檔案，再重新載入編輯器。
+
+```toml
+[shortcuts]
+"save-document" = ["Ctrl+S", "Ctrl+M S"]
+"toggle-terminal" = ["Ctrl+J", "Ctrl+M T"]
+"close-document" = ["Ctrl+W"]
+"toggle-outline" = []
+```
+
+指令 ID 見快捷鍵設定。空陣列清除該指令嘅所有按鍵，刪除設定項目就使用預設值。兩段式按鍵中間用一個空格分隔。
+原本使用 `Ctrl+M` 嘅 Markdown 公式指令改為 `Ctrl+M M`。
 
 Quick Open 優先列出已開啟嘅分頁，預設選中上一個訪問過嘅分頁。重開已關閉嘅本機文件時，會讀取磁碟目前內容，再跳到記錄嘅行號。`~/.config/asu-editor/recently` 每行係 `<絕對路徑>[:行號]`。以下係 Windows 同 Linux 嘅記錄例子。
 
@@ -76,6 +92,8 @@ D:\notes\project.md:24
 
 一個檔案或資料夾可以同時屬於多個工作區。喺工作區之間移動只改成員關係，同一磁碟路徑會保留。喺側欄改名係實際磁碟改名，其他工作區嘅參照亦會更新。
 
+預設工作區直接列出嘅文件係臨時項目。關閉文件嘅最後一個分頁後，該項目會自動移除，磁碟原檔同其他工作區嘅參照會保留。
+
 ## 預覽同外觀
 
 - 用「檢視」切換編輯、預覽、雙欄或全螢幕。窄視窗一次顯示一個側欄。
@@ -85,27 +103,57 @@ D:\notes\project.md:24
 
 - 「字體與縮放」可讀取系統字體，亦可以手動輸入名稱。Latin 同 CJK 覆蓋會優先於編輯／預覽字體。預設 CJK 字形可揀 HAN_T、HAN_HK、HAN_S 或 Japanese，英文、俄文及其他文字會用系統 fallback。
 
+## 終端機
+
+用 `Ctrl+J` 或「檢視 → 終端機」開合底部面板。首次打開會開一個終端機。用「新增終端機」開獨立分頁，或者用「左右分屏」或「上下分屏」喺目前分頁開另一格。點擊任何一格可切換，按「關閉目前終端機」結束該格。隱藏面板會保留全部終端機。
+
+將滑鼠移到工具列圖示上方，或者用鍵盤聚焦圖示，就會顯示按鈕提示。
+
+Windows 自動按 **PowerShell 7 → Windows PowerShell 5.1 → cmd** 揀預設 shell。偵測到 Git Bash 或可用嘅 WSL 發行版時，亦會列出相應嘅設定檔。Linux 預設用目前帳戶嘅 `SHELL`，搵唔到時用 `/bin/sh`。留空起始目錄時，有本機文件就用該文件嘅目錄，否則用使用者主目錄。
+
+喺 Terminal 工具列揀設定檔，再按新增或分屏，新開嘅一格會用所選 shell。撳齒輪開「管理終端機設定檔」，可以揀預設設定檔，或者用範本新增同編輯。參數用 JSON 字串陣列輸入，每個參數獨立一項。起始目錄如有填寫，要用現有嘅絕對路徑。介面會寫入同快捷鍵共用嘅 `~/.config/asu-edit/config.toml`（Windows 用 `%USERPROFILE%\.config\asu-edit\config.toml`）。
+
+以下範例亦可以直接貼入 TOML。將 `Ubuntu` 改成 `wsl --list --quiet` 顯示嘅發行版名稱，Git Bash 同起始目錄則按本機路徑修改。想用自動次序時，喺介面揀「自動揀選」，或者刪除 `default_profile`。
+
+```toml
+[terminal]
+default_profile = "powershell7"
+
+[terminal.profiles.git-work]
+name = "Git Bash 工作區"
+executable = 'C:\Program Files\Git\bin\bash.exe'
+args = ["--login", "-i"]
+starting_directory = 'D:\Projects'
+
+[terminal.profiles.ubuntu]
+name = "Ubuntu (WSL)"
+executable = "wsl.exe"
+args = ["--distribution", "Ubuntu", "--cd", "~"]
+```
+
+PowerShell 7 同 5.1 可用 `["-NoLogo"]` 收起啟動畫面。想用乾淨嘅 PowerShell session，可以另加 `"-NoProfile"`。cmd 用空陣列 `[]` 就會直接開互動 shell。
+
 ## Macro 同文字工具
 
 用「工具 → 開始錄製 Macro」，喺目前文件內移動游標、選取、輸入文字或執行文字工具，再揀「停止錄製」。用「重播最近 Macro」執行剛錄低嘅操作，或者用「管理 Macro」命名、揀重播次數及刪除。已命名嘅 Macro 亦可喺命令面板搜尋。重播由目前游標或選取範圍開始，結果可用一次 Undo 還原。已儲存嘅 Macro 會記喺目前瀏覽器。
 
 「工具 → 文字工具」提供網址及 Unicode 字符轉換、金額千位分隔、按指定分隔符對齊、JSON／XML／SQL 格式化同簡繁轉換。有選取時處理選取文字，冇選取就處理成份文件。
 
-簡繁轉換會優先用 `ASU_OPENCC` 指定嘅原生 CLI，然後搵 EXE 同層 `plugins/opencc/` 嘅平台插件，最後搵系統 `PATH`。可以用 `ASU_PLUGINS_DIR` 改插件根目錄，或者用 `ASU_OPENCC_CONFIG_DIR` 指定設定及詞庫目錄。Windows x64 便攜版可喺專案根目錄用以下命令建置。輸出預設喺 `dist/asu-editor-windows-amd64-opencc/`，搬移時一齊搬 `asu-editor.exe` 同 `plugins/`。
+簡繁轉換會優先用 `ASU_OPENCC` 指定嘅原生 CLI，然後搵 EXE 同層 `plugins/opencc/` 嘅平台插件，最後搵系統 `PATH`。可以用 `ASU_PLUGINS_DIR` 改插件根目錄，或者用 `ASU_OPENCC_CONFIG_DIR` 指定設定及詞庫目錄。Windows x64 便攜版可喺專案根目錄用以下命令建置。預設生成 `dist/asu-editor-windows-amd64.zip`，解壓後開啟資料夾內嘅 `asu-editor.exe`。
 
 ```powershell
-& ./tools/package-windows-opencc.ps1
+& ./tools/package-windows.ps1
 ```
 
 第一次打包時，如果 `plugins/opencc/windows-amd64/` 缺少整個平台目錄，腳本會下載 OpenCC 1.4.2 Windows x64 portable ZIP，核對 SHA-256，再解壓到該目錄。亦可以用 `-OpenCCArchive <路徑>` 提供同一個 ZIP。之後打包會沿用該目錄。
 
 Linux 發行包預設包含 OpenCC、GNU sort、GNU diff、Universal Ctags 及所需執行時函式庫，支援 amd64 和 arm64。首次執行 `sh tools/package-linux.sh amd64` 或 `sh tools/package-linux.sh arm64` 時會下載並核對固定版本的 Alpine Linux 套件，快取於 `plugins/.linux-cache/`。解壓後請保留與 `asu-editor` 同層的 `plugins/` 資料夾；插件不可用時仍可使用系統 `PATH` 中的相容工具。
 
-加 `-IncludeLocalTools` 會由專案嘅 `plugins/sort/`、`plugins/diff/` 同 `plugins/ctags/` 複製 Windows 工具到發行包，預設輸出到 `dist/asu-editor-windows-amd64-tools/`。插件欠缺時，會再搵 `PATH` 上嘅相容工具。Windows 系統自帶嘅 `sort.exe` 用另一套參數，排序功能需要 GNU sort。
+加 `-IncludeLocalTools` 會由專案嘅 `plugins/sort/`、`plugins/diff/` 同 `plugins/ctags/` 複製 Windows 工具到 ZIP。想將兩個版本分開保存，可以用 `-Destination dist/asu-editor-windows-amd64-tools.zip` 指定另一個輸出檔。插件欠缺時，會再搵 `PATH` 上嘅相容工具。Windows 系統自帶嘅 `sort.exe` 用另一套參數，排序功能需要 GNU sort。
 
 | 指令 | 用法 |
 | --- | --- |
-| **按行排序** | 喺「工具 → 文字工具」或命令面板揀升序、降序、去重或數值排序。可處理選取文字或目前文件，也可以錄入 Macro。 |
+| **按行排序** | 喺「工具 → 文字工具 → 按行排序」，或者用 `Ctrl+Shift+P` 搜尋「按行排序」或 `sort`。有選取時排序所選文字，想排序完整行就先選取整行。冇選取時排序目前文件。支援升序、降序、升序及移除重複行，同埋按行首數值排序。可以錄入 Macro。 |
 | **比較文件** | 喺「工具 → 比較文件」選另一個開啟嘅分頁，或者選目前文件嘅磁碟版本。視窗會顯示 unified diff，方便檢查新增同移除嘅行。 |
 | **掃描程式碼符號** | 開啟支援的原始碼文件時會在背景自動掃描，右側大綱列出 ctags 回傳的符號，撳一下就跳到對應行。自動掃描限於 1 MiB 以內的文件；較大的文件及編輯後的內容可用「檢視 → 掃描程式碼符號」手動更新。TypeScript／TSX 需要支援 TypeScript 嘅 ctags，例如 Universal Ctags。 |
 

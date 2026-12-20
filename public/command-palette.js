@@ -2,7 +2,7 @@
   const {t} = window.asuI18n;
   const normalize = text => text.normalize('NFKC').toLocaleLowerCase();
 
-  function mountCommandPalette({launcher, quickLauncher, applePlatform, commands, documents, recentDocuments, refreshRecentFiles, searchDocument}) {
+  function mountCommandPalette({launcher, quickLauncher, commands, documents, recentDocuments, refreshRecentFiles, searchDocument}) {
     const dialog = document.getElementById('command-palette');
     const query = document.getElementById('command-palette-query');
     const list = document.getElementById('command-palette-results');
@@ -12,9 +12,6 @@
     let active = -1;
     let mode;
     let opening = 0;
-
-    launcher.querySelector('kbd').textContent = applePlatform ? '⌘⇧P' : 'Ctrl+Shift+P';
-    launcher.setAttribute('aria-keyshortcuts', applePlatform ? 'Meta+Shift+P Control+Shift+P' : 'Control+Shift+P');
 
     function select(index, scroll = false) {
       list.children[active]?.setAttribute('aria-selected', 'false');
@@ -91,6 +88,7 @@
 
     function open(nextMode) {
       if (!dialog.open && document.querySelector('dialog[open]')) return;
+      if (dialog.open && mode === nextMode) { dialog.close(); return; }
       mode = nextMode;
       const recent = mode === 'recent';
       title.textContent = recent ? t('快速開啟') : t('命令面板');
@@ -136,20 +134,6 @@
       const row = event.target.closest('[data-index]');
       if (row) run(Number(row.dataset.index));
     };
-    document.addEventListener('keydown', event => {
-      const modifier = event.ctrlKey || (applePlatform && event.metaKey);
-      const key = event.key.toLowerCase();
-      const commandShortcut = modifier && event.shiftKey && key === 'p';
-      const quickShortcut = event.ctrlKey && !event.metaKey && !event.shiftKey && key === 'e';
-      if (event.isComposing || event.altKey || (!commandShortcut && !quickShortcut) ||
-          (!dialog.open && document.querySelector('dialog[open]'))) return;
-      event.preventDefault();
-      event.stopPropagation();
-      if (event.repeat) return;
-      const nextMode = quickShortcut ? 'recent' : 'commands';
-      if (dialog.open && mode === nextMode) dialog.close();
-      else open(nextMode);
-    }, {capture:true});
   }
 
   window.asuCommands = {mountCommandPalette};

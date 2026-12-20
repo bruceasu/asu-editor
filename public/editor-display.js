@@ -190,14 +190,14 @@
     apply();
     loadSystemFonts(false);
 
-    return function zoomCommands() {
+    return function zoomCommands(all = false) {
       const value = Number(zoom.value);
       const step = Number(zoom.step);
       return [
         {label:t('放大文字'), keywords:'zoom in 放大 縮放 缩放', value:value + step, enabled:value < Number(zoom.max)},
         {label:t('縮小文字'), keywords:'zoom out 縮小 缩小 縮放 缩放', value:value - step, enabled:value > Number(zoom.min)},
         {label:t('重設文字縮放'), keywords:'reset zoom 還原 缩放', value:100, enabled:value !== 100},
-      ].filter(item => item.enabled).map(item => ({
+      ].filter(item => all || item.enabled).map(item => ({
         label:item.label, category:t('設定'), keywords:item.keywords, run: () => setZoom(item.value),
       }));
     };

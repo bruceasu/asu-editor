@@ -47,9 +47,11 @@ function Install-OpenCC {
     }
 }
 
+$asuPackageName = 'asu-editor-windows-amd64'
 if (-not $Destination) {
-    $asuPackageName = if ($IncludeLocalTools) { 'asu-editor-windows-amd64-tools' } else { 'asu-editor-windows-amd64-opencc' }
-    $Destination = Join-Path (Join-Path $asuRoot 'dist') $asuPackageName
+    $Destination = Join-Path (Join-Path $asuRoot 'dist') "$asuPackageName.zip"
+} elseif (-not $Destination.EndsWith('.zip', [StringComparison]::OrdinalIgnoreCase)) {
+    $Destination += '.zip'
 }
 $asuDestination = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Destination)
 [void][IO.Directory]::CreateDirectory((Split-Path -Parent $asuDestination))
@@ -59,9 +61,11 @@ if (Test-Path -LiteralPath $asuDestination) {
     throw "Destination already exists: $asuDestination. Use -Destination to create a separate package."
 }
 
-$asuStage = Join-Path $asuParent ('.asu-opencc-package-' + [guid]::NewGuid().ToString('N'))
-[void][IO.Directory]::CreateDirectory($asuStage)
-$asuStage = (Resolve-Path -LiteralPath $asuStage).ProviderPath
+$asuWork = Join-Path $asuParent ('.asu-windows-package-' + [guid]::NewGuid().ToString('N'))
+[void][IO.Directory]::CreateDirectory($asuWork)
+$asuWork = (Resolve-Path -LiteralPath $asuWork).ProviderPath
+$asuStage = Join-Path $asuWork $asuPackageName
+$asuZip = Join-Path $asuWork "$asuPackageName.zip"
 $asuGoEnv = @{}
 foreach ($asuVariable in 'GOOS', 'GOARCH', 'CGO_ENABLED') {
     $asuGoEnv[$asuVariable] = [Environment]::GetEnvironmentVariable($asuVariable, 'Process')
@@ -103,7 +107,7 @@ try {
         $env:GOOS = ''
         $env:GOARCH = ''
         $env:CGO_ENABLED = ''
-        go run ./tools/pack-assets
+        go run ./tools/pack-assets (Join-Path $asuStage 'languages')
         if ($LASTEXITCODE -ne 0) { throw "Asset packing failed with exit code $LASTEXITCODE" }
     } finally { Pop-Location }
 
@@ -118,18 +122,20 @@ try {
         if ($LASTEXITCODE -ne 0) { throw "Go build failed with exit code $LASTEXITCODE" }
     } finally { Pop-Location }
 
-    if ((Split-Path -Parent $asuStage) -ne $asuParent -or (Split-Path -Parent $asuDestination) -ne $asuParent) {
+    if ((Split-Path -Parent $asuWork) -ne $asuParent -or (Split-Path -Parent $asuDestination) -ne $asuParent) {
         throw 'Output paths are outside the package directory.'
     }
-    [IO.Directory]::Move($asuStage, $asuDestination)
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    [IO.Compression.ZipFile]::CreateFromDirectory($asuStage, $asuZip, [IO.Compression.CompressionLevel]::Optimal, $true)
+    [IO.File]::Move($asuZip, $asuDestination)
     Write-Output $asuDestination
 } finally {
     foreach ($asuVariable in 'GOOS', 'GOARCH', 'CGO_ENABLED') {
         [Environment]::SetEnvironmentVariable($asuVariable, $asuGoEnv[$asuVariable], 'Process')
     }
-    if ((Split-Path -Parent $asuStage) -eq $asuParent -and
-        (Split-Path -Leaf $asuStage) -match '^\.asu-opencc-package-[a-f0-9]{32}$' -and
-        (Test-Path -LiteralPath $asuStage -PathType Container)) {
-        Remove-Item -LiteralPath $asuStage -Recurse -Force
+    if ((Split-Path -Parent $asuWork) -eq $asuParent -and
+        (Split-Path -Leaf $asuWork) -match '^\.asu-windows-package-[a-f0-9]{32}$' -and
+        (Test-Path -LiteralPath $asuWork -PathType Container)) {
+        Remove-Item -LiteralPath $asuWork -Recurse -Force
     }
 }

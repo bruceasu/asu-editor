@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -44,26 +45,29 @@ var (
 	allowForeground    = user32.NewProc("AllowSetForegroundWindow")
 )
 
-func runDesktopWindow(address string, setPID func(uint32)) (bool, error) {
+func runDesktopWindow(ctx context.Context, address string, setPID func(uint32)) (bool, error) {
 	return preferredDesktop(
 		func() (bool, error) {
-			shown, err := runChromiumApps(address, setPID)
+			shown, err := runChromiumApps(ctx, address, setPID)
 			if !shown {
 				log.Printf("Chromium App unavailable (%v). Trying WebView2.", err)
 			}
 			return shown, err
 		},
-		func() (bool, error) { return runWebViewProcess(address, setPID) },
+		func() (bool, error) { return runWebViewProcess(ctx, address, setPID) },
 	)
 }
 
-func runWebViewProcess(address string, setPID func(uint32)) (bool, error) {
+func runWebViewProcess(ctx context.Context, address string, setPID func(uint32)) (bool, error) {
 	program, err := os.Executable()
 	if err != nil {
 		return false, err
 	}
 	// Keep WebView2 setup errors inside the desktop process so the HTTP server
 	// can still hand off the same session URL to another browser.
+	if ctx.Err() != nil {
+		return false, ctx.Err()
+	}
 	command := exec.Command(program, "--desktop-child", address)
 	command.SysProcAttr = &syscall.SysProcAttr{CreationFlags: windows.CREATE_NO_WINDOW}
 	command.Stderr = os.Stderr
@@ -72,6 +76,8 @@ func runWebViewProcess(address string, setPID func(uint32)) (bool, error) {
 		return false, err
 	}
 	defer parent.Close()
+	stopClose := context.AfterFunc(ctx, func() { _ = parent.Close() })
+	defer stopClose()
 	stdout, err := command.StdoutPipe()
 	if err != nil {
 		return false, err
@@ -157,10 +163,13 @@ func chromiumCandidates() []chromiumBrowser {
 	return result
 }
 
-func runChromiumApps(address string, setPID func(uint32)) (bool, error) {
+func runChromiumApps(ctx context.Context, address string, setPID func(uint32)) (bool, error) {
 	var failures []error
 	for _, browser := range chromiumCandidates() {
-		shown, err := runChromiumApp(browser, address, setPID)
+		if ctx.Err() != nil {
+			return false, ctx.Err()
+		}
+		shown, err := runChromiumApp(ctx, browser, address, setPID)
 		if shown {
 			return true, err
 		}
@@ -174,7 +183,7 @@ func runChromiumApps(address string, setPID func(uint32)) (bool, error) {
 	return false, errors.Join(failures...)
 }
 
-func runChromiumApp(browser chromiumBrowser, address string, setPID func(uint32)) (bool, error) {
+func runChromiumApp(ctx context.Context, browser chromiumBrowser, address string, setPID func(uint32)) (bool, error) {
 	localURL, err := desktopURL(address)
 	if err != nil {
 		return false, err
@@ -183,7 +192,7 @@ func runChromiumApp(browser chromiumBrowser, address string, setPID func(uint32)
 	if err != nil {
 		return false, err
 	}
-	command := exec.Command(browser.path, chromiumArgs(address, profile)...)
+	command := exec.CommandContext(ctx, browser.path, chromiumArgs(address, profile)...)
 	if err := command.Start(); err != nil {
 		return false, err
 	}

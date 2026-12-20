@@ -107,52 +107,6 @@
   font-size: var(--font-size-md);
 }
 
-/* Cherry positions this panel like a toolbar dropdown. Keep the settings within the viewport. */
-.shortcut-settings-host { display: contents !important; }
-.task-rich-editor .cherry .cherry-shortcut-key-config-panel-wrapper {
-  position: fixed;
-  inset: 0 !important;
-  width: min(32rem, calc(100vw - 2rem)) !important;
-  height: min(33rem, calc(100dvh - 2rem)) !important;
-  margin: auto !important;
-  border-radius: var(--theme-radius);
-  box-shadow: 0 12px 36px #0005;
-  overflow: hidden;
-  z-index: 20;
-}
-.shortcut-settings-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 6px var(--shortcut-panel-padding-x);
-}
-.shortcut-settings-header h2 { margin: 0; font-size: 18px; }
-.app-shortcuts {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 6px 12px;
-  list-style: none;
-  margin: 0 0 12px;
-  padding: 0;
-}
-.app-shortcuts kbd { display: inline-block; min-width: 5em; }
-.task-rich-editor .cherry .cherry-shortcut-key-config-panel-wrapper .shortcut-panels {
-  min-height: 0;
-  scrollbar-width: thin;
-}
-.task-rich-editor .cherry .cherry-shortcut-key-config-panel-wrapper .shortcut-panels::-webkit-scrollbar {
-  display: initial;
-  width: 8px;
-}
-.task-rich-editor .cherry .cherry-shortcut-key-config-panel-wrapper .shortcut-key-item {
-  gap: 8px;
-  white-space: normal;
-}
-.task-rich-editor .cherry .cherry-shortcut-key-config-panel-wrapper .shortcut-key-config-panel-kbd {
-  flex-wrap: wrap;
-}
-
 .task-editor-modes { display: flex; flex-wrap: wrap; gap: 4px; margin-inline-start: auto; }
 .task-editor-modes .task-toolbar-icon[aria-pressed="true"] {
   border-color: color-mix(in srgb, var(--accent) 55%, var(--line));

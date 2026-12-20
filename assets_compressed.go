@@ -15,13 +15,13 @@ import (
 //go:embed public-assets.zip
 var publicArchive []byte
 
-//go:embed config.example.toml COPYRIGHT.md docs/usage.md docs/Change licenses
+//go:embed config.example.toml COPYRIGHT.md docs/usage.md docs/ChangeLog licenses
 var releaseAssets embed.FS
 
 type compressedFS struct {
-	once  sync.Once
-	files map[string]*zip.File
-	err   error
+	once    sync.Once
+	archive *zip.Reader
+	err     error
 }
 
 type memoryFile struct {
@@ -36,29 +36,29 @@ func (a *compressedFS) Open(name string) (fs.File, error) {
 	if !fs.ValidPath(name) {
 		return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrInvalid}
 	}
-	if !strings.HasPrefix(name, "public/") {
+	if name != "languages" && !strings.HasPrefix(name, "languages/") && !strings.HasPrefix(name, "public/") {
 		return releaseAssets.Open(name)
 	}
 	a.once.Do(func() {
-		var archive *zip.Reader
-		archive, a.err = zip.NewReader(bytes.NewReader(publicArchive), int64(len(publicArchive)))
-		if a.err == nil {
-			a.files = make(map[string]*zip.File, len(archive.File))
-			for _, file := range archive.File {
-				a.files[file.Name] = file
-			}
-		}
+		a.archive, a.err = zip.NewReader(bytes.NewReader(publicArchive), int64(len(publicArchive)))
 	})
 	if a.err != nil {
 		return nil, a.err
 	}
-	file := a.files[name]
-	if file == nil || file.FileInfo().IsDir() {
-		return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrNotExist}
+	if name == "languages" {
+		return a.archive.Open(name)
 	}
-	reader, err := file.Open()
+	reader, err := a.archive.Open(name)
 	if err != nil {
 		return nil, err
+	}
+	info, err := reader.Stat()
+	if err != nil || info.IsDir() {
+		reader.Close()
+		if err != nil {
+			return nil, err
+		}
+		return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrNotExist}
 	}
 	data, readErr := io.ReadAll(reader)
 	closeErr := reader.Close()
@@ -68,7 +68,7 @@ func (a *compressedFS) Open(name string) (fs.File, error) {
 	if closeErr != nil {
 		return nil, closeErr
 	}
-	return &memoryFile{Reader: bytes.NewReader(data), info: file.FileInfo()}, nil
+	return &memoryFile{Reader: bytes.NewReader(data), info: info}, nil
 }
 
 func (a *compressedFS) ReadFile(name string) ([]byte, error) {

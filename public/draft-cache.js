@@ -6,6 +6,7 @@
     let last = '';
     let pending;
     let writing = false;
+    let currentWrite;
     let ready = false;
 
     function report(message) {
@@ -31,7 +32,7 @@
       if (!ready) return;
       const payload = {active:drafts.some(draft => draft.cacheId === active) ? active : '', drafts};
       pending = {payload, signature:JSON.stringify(payload)};
-      if (!writing) void flush();
+      if (!writing) currentWrite = flush();
     }
 
     async function flush() {
@@ -57,7 +58,7 @@
       } finally { writing = false; }
     }
 
-    return {load, schedule};
+    return {load, schedule, drain:() => currentWrite};
   }
   window.asuDraftCache = {createDraftCache};
 })();

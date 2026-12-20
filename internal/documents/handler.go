@@ -28,12 +28,15 @@ var (
 )
 
 type fileAPI struct {
-	host          string
-	key           []byte
-	fallback      http.Handler
-	takeLaunch    func() string
-	lock          sync.Mutex
-	workspacePath string
+	host           string
+	key            []byte
+	fallback       http.Handler
+	takeLaunch     func() string
+	quit           func()
+	lock           sync.Mutex
+	workspacePath  string
+	userConfigPath string
+	terminal       terminalSessions
 }
 
 type documentFile struct {
@@ -59,14 +62,17 @@ type fileRequest struct {
 
 // NewHandler serves the local document API and passes other requests to fallback.
 // The handler can still transcode text and serve fallback if loading the key fails.
-func NewHandler(host string, fallback http.Handler, takeLaunch func() string) (http.Handler, error) {
+func NewHandler(host string, fallback http.Handler, takeLaunch func() string, quit func()) (http.Handler, error) {
 	key, err := loadFileKey()
 	home, _ := os.UserHomeDir()
 	var workspacePath string
 	if home != "" {
 		workspacePath = filepath.Join(home, ".config", "asu-editor", "workspaces.json")
 	}
-	api := &fileAPI{host: host, key: key, fallback: fallback, workspacePath: workspacePath, takeLaunch: takeLaunch}
+	api := &fileAPI{host: host, key: key, fallback: fallback, workspacePath: workspacePath, takeLaunch: takeLaunch, quit: quit}
+	if home != "" {
+		api.userConfigPath = filepath.Join(home, ".config", "asu-edit", "config.toml")
+	}
 	return http.HandlerFunc(api.serve), err
 }
 
@@ -144,6 +150,10 @@ func (api *fileAPI) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
+	if r.URL.Path == "/api/terminal/stream" {
+		api.serveTerminalStream(w, r)
+		return
+	}
 	if r.Host != api.host || r.Header.Get("X-ASU-Request") != "1" ||
 		(r.Method != http.MethodGet && r.Header.Get("Origin") != "http://"+api.host) {
 		apiError(w, http.StatusForbidden, errors.New("local editor origin required"))
@@ -167,6 +177,18 @@ func (api *fileAPI) serve(w http.ResponseWriter, r *http.Request) {
 		jsonResponse(w, http.StatusOK, slices.Compact(fonts))
 		return
 	}
+	if r.Method == http.MethodGet && r.URL.Path == "/api/plugins" {
+		api.listTextPlugins(w)
+		return
+	}
+	if r.URL.Path == "/api/terminal/profiles" && (r.Method == http.MethodGet || r.Method == http.MethodPost) {
+		api.serveTerminalProfiles(w, r)
+		return
+	}
+	if r.URL.Path == "/api/shortcuts" && (r.Method == http.MethodGet || r.Method == http.MethodPost) {
+		api.serveShortcuts(w, r)
+		return
+	}
 	if r.Method == http.MethodGet && r.URL.Path == "/api/ai-write" {
 		serveWritingBudget(w)
 		return
@@ -178,6 +200,11 @@ func (api *fileAPI) serve(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.URL.Path == "/api/launch" {
 		api.serveLaunch(w)
+		return
+	}
+	if r.URL.Path == "/api/quit" && api.quit != nil {
+		w.WriteHeader(http.StatusNoContent)
+		api.quit()
 		return
 	}
 	if r.URL.Path == "/api/workspaces" {
@@ -194,6 +221,14 @@ func (api *fileAPI) serve(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.URL.Path == "/api/text-tools" {
 		serveNativeTextTool(w, r)
+		return
+	}
+	if r.URL.Path == "/api/plugins/run" {
+		api.runTextPlugin(w, r)
+		return
+	}
+	if r.URL.Path == "/api/terminal/sessions" {
+		api.createTerminalSession(w, r)
 		return
 	}
 	if r.URL.Path == "/api/translate" {

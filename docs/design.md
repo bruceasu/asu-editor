@@ -45,12 +45,12 @@ flowchart LR
 
 ## 本機 HTTP API
 
-前端由 [`requestAPI()`](../public/editor.js) 發出請求。Go 會核對 `Host`、`X-ASU-Request`，並喺寫操作核對 `Origin`。所有 API 回應都用 `Cache-Control: no-store`。以下係程式內部介面，擴充時應沿用現有 handler 同授權流程。
+前端向同源嘅 `/api/<route>` 發請求。`requestAPI()` 冇 body 時用 `GET`，有 body 時用 `POST`。設 `json=true` 會序列化 body 並加 `Content-Type: application/json`。所有請求都要帶 `X-ASU-Request: 1`，`Host` 要同 Go 啟動時設定嘅 host 同 port 一致。非 `GET` 請求嘅 `Origin` 必須係 `http://<host:port>`，預設係 `http://127.0.0.1:4173`。瀏覽器會自行加 `Host` 同 POST 嘅 `Origin`。API 回應帶 `Cache-Control: no-store`。程式碼見 [前端 helper](../public/editor.js) 同 [Go handler](../internal/documents/handler.go)。
 
 | 方法及路徑 | 用途 |
 | --- | --- |
 | `GET /api/features` | 檢查系統選檔及提權儲存能力。 |
-| `POST /api/files` | 以 `action` 執行 `open`、`reopen`、`save`、`saveAs`、`rename`。 |
+| `POST /api/files` | 開啟、重讀、由最近清單開啟、儲存、另存及改名。欄位見下節。 |
 | `POST /api/decode?encoding=auto` | 接收文件位元組，回傳 UTF-8 Markdown 同偵測到嘅編碼。亦可指定編碼代碼。 |
 | `POST /api/encode?encoding=<代碼>` | 接收 UTF-8 文字，輸出指定編碼嘅位元組。 |
 | `POST /api/workspaces` | 工作區清單、成員管理、目錄瀏覽、磁碟操作。動作定義見 [`workspaces.go`](../internal/documents/workspaces.go)。 |
@@ -59,8 +59,55 @@ flowchart LR
 | `GET /api/fonts` | 讀取 Windows 或 Linux 本機字體家族。 |
 | `POST /api/opencc` | 用內建模式調用 OpenCC 原生 CLI，回傳轉換文字。 |
 | `POST /api/text-tools` | 用專用 adapter 調用 sort、diff 或 ctags。前端送入文字同固定選項，由 Go 管理暫存檔、參數同執行時限。 |
+| `GET /api/plugins` | 列出當前平台可用嘅第三方文字工具。 |
+| `POST /api/plugins/run` | 以 `{id, text, option?}` 執行文字插件，成功回 `{text}`。 |
+| `POST /api/terminal/sessions` | 取得單次使用嘅 Terminal WebSocket 票證。 |
+| `GET /api/terminal/profiles`、`POST /api/terminal/profiles` | 讀取設定檔及預設值，或者以 `save`、`remove`、`default` 更新本機 TOML。 |
 
-取消系統選檔會回 `204`，文件版本衝突會回 `409`。原生選檔能力不可用時，前端可以用瀏覽器選檔同下載。
+JS 同 Go 以路由、JSON 欄位、HTTP 狀態碼訂明請求同回應。現有操作都可用 HTTP 狀態碼表達完成、取消同衝突，所以沿用 HTTP/JSON。Terminal 嘅連續輸入輸出有獨立嘅雙向協議。CLI 插件用版本化嘅 stdin/stdout JSON。
+
+### 文件操作協議
+
+`POST /api/files` 接收 JSON 物件，由必填嘅 `action` 決定要用邊啲欄位。
+
+| `action` | JSON 欄位 | `200 OK` 回應 |
+| --- | --- | --- |
+| `open` | `encoding` 可用 `auto` 或指定編碼。Go 開系統選檔視窗，可選多個檔案。 | `{documents, failures, workspaceChanged, workspaceError?}`。每個成功開啟嘅文件放喺 `documents`，個別讀取或解碼失敗嘅訊息放喺 `failures`，全部成功時 `failures` 係 `null`。 |
+| `reopen` | `grant`、`encoding`。 | 從磁碟重讀嘅文件。 |
+| `openRecent` | `grant`、`encoding`。一般用最近清單回傳嘅 `grant` 同 `auto`。 | 文件，可能附帶工作區更新結果。 |
+| `save` | `grant`、`revision`、`encoding`、`markdown`，可選 `elevated`。 | 寫入後嘅文件資料，含新 `revision`。 |
+| `saveAs` | `name`、`encoding`、`markdown`，可選 `grant` 同 `elevated`。Go 開系統另存視窗，有效嘅舊 `grant` 只用嚟提供初始目錄。 | 新位置嘅文件資料，可能附帶工作區更新結果。 |
+| `rename` | `grant`、`revision`、`name`，`encoding` 會帶返落回應。 | 同一目錄下改名後嘅文件資料，含新 `path` 同 `grant`。 |
+
+文件物件包括 `name`、`path`、`grant`、`revision`、`encoding` 同 `markdown`。`open`、`reopen` 同 `openRecent` 回傳解碼後嘅文字。保存同改名嘅回應中 `markdown` 係空字串，前端保留自己嘅編輯內容。回應亦可能有 `lineEnding`、`workspaceChanged` 同 `workspaceError`。存檔時 `encoding` 應傳實際編碼代碼，`markdown` 係完整文字，包括要寫入嘅行尾。`elevated` 只適用於 `save` 同 `saveAs`，用之前可查 `GET /api/features`。
+
+`grant` 係 Go 簽發嘅本機路徑憑證，前端照原樣傳返。`revision` 代表磁碟檔案嘅位元組版本。儲存或改名成功後，用回應更新呢兩個欄位。檔案同存檔文字各有 16 MiB 上限，JSON body 上限係 96 MiB。
+
+| HTTP 狀態 | 意義 |
+| --- | --- |
+| `204 No Content` | 使用者取消系統選檔、另存或確認。回應冇 body。 |
+| `400 Bad Request` | JSON 解碼失敗，例如格式錯誤或 body 超過解碼上限。 |
+| `403 Forbidden` | `Host`、`Origin` 或 `X-ASU-Request` 核對失敗。 |
+| `409 Conflict` | 磁碟版本已變更。可重新載入或另存。 |
+| `422 Unprocessable Entity` | action 或欄位無效、`grant` 驗證失敗，或者操作失敗。 |
+| `503 Service Unavailable` | 文件路徑授權功能不可用。 |
+
+以上錯誤回應格式係 `{"message":"錯誤訊息"}`。`requestAPI()` 將非 2xx 回應轉做帶 `status` 嘅 JS `Error`，冇可讀訊息時用 `HTTP <status>`。`fileRequest()` 負責送出 `{action, ...fields}`、解碼成功 JSON，同埋將 `204` 轉成 `null`。`runFileOperation()` 係前端操作包裝，會先保存草稿，執行期間停用相關控制項，失敗時喺狀態欄顯示錯誤，完成後恢復控制項。原生選檔能力不可用時，前端可以用瀏覽器選檔同下載。
+
+```js
+runFileOperation(async () => {
+  const result = await fileRequest('open', {encoding: 'auto'});
+  if (result === null) return;
+  // 處理 result.documents、result.failures 同工作區更新。
+});
+```
+
+### Terminal 串流協議
+
+1. `POST /api/terminal/sessions` 傳 `{cols, rows, grant?, profile?}`。`profile` 係已配置嘅 ID，由 Go 解析執行檔及參數。起始目錄優先用設定檔嘅絕對路徑，其次用有效文件 `grant` 嘅目錄，最後用使用者主目錄。成功回 `201` 同 `{protocol:"asu-terminal-v1",ticket}`。票證有效期 20 秒，只可用一次。顯示尺寸範圍係 2–500 欄、2–300 行。伺服器同時最多接受 12 個連線同待用票證。
+2. 前端連到同源 `/api/terminal/stream`，WebSocket subprotocol 列表傳 `["asu-terminal-v1", "ticket.<ticket>"]`。Go 核對 `Host`、`Origin` 同票證，成功後協商 `asu-terminal-v1`。
+3. Binary frame 係原始 PTY 位元組。JS 送鍵入位元組，Go 送終端機輸出。JS 嘅 text frame 用 `{"type":"resize","cols":120,"rows":25}`。Go 嘅 text frame 有 `type`，可以係 `ready`、`exit`（附 `code`）或 `error`（附 `message`）。
+4. 每個分頁面板內每格各有一條 WebSocket 同一個 PTY。隱藏底部面板保留連線。關閉終端機、重新載入網頁或中斷連線時，Go 會關閉該 PTY。支援 Windows ConPTY 同 Linux PTY，使用目前帳戶嘅權限。
 
 ## 預覽與資產
 

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -151,5 +152,53 @@ func TestUnfiledDocumentsUseDefaultWorkspace(t *testing.T) {
 		if _, err := api.workspaceAction(workspaceRequest{Action: action, Workspace: defaultWorkspaceID, Name: "Other"}); err == nil {
 			t.Fatalf("default workspace allowed %s", action)
 		}
+	}
+}
+
+func TestWorkspaceCloseRemovesOnlyClosedDefaultFileReferences(t *testing.T) {
+	root := t.TempDir()
+	api := &fileAPI{key: []byte("test key"), workspacePath: filepath.Join(root, "workspaces.json")}
+	folder := filepath.Join(root, "folder")
+	if err := os.Mkdir(folder, 0700); err != nil {
+		t.Fatal(err)
+	}
+	closed := filepath.Join(folder, "closed.md")
+	open := filepath.Join(root, "open.md")
+	missing := filepath.Join(root, "moved-externally.md")
+	for _, path := range []string{closed, open} {
+		if err := os.WriteFile(path, []byte("# Notes"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	settings := workspaceSettings{Workspaces: []workspace{
+		{ID: defaultWorkspaceID, Name: "Default Workspace", Paths: []string{folder, closed, open, missing}},
+		{ID: "project", Name: "Project", Paths: []string{closed}},
+	}}
+	if err := api.saveWorkspaces(settings); err != nil {
+		t.Fatal(err)
+	}
+	request := workspaceRequest{
+		Action:     "closeFiles",
+		Grants:     []string{api.sign(closed), api.sign(open), api.sign(missing), "invalid"},
+		OpenGrants: []string{api.sign(open), "expired"},
+	}
+	response, err := api.workspaceAction(request)
+	if err != nil || !response.WorkspaceChanged {
+		t.Fatalf("close files: %+v, %v", response, err)
+	}
+	saved, err := api.loadWorkspaces()
+	if err != nil {
+		t.Fatal(err)
+	}
+	temporary := saved.Workspaces[0]
+	if !slices.Equal(temporary.Paths, []string{folder, open}) || len(temporary.Excluded) != 0 ||
+		!slices.Equal(saved.Workspaces[1].Paths, []string{closed}) {
+		t.Fatalf("closing changed other workspace entries: %+v", saved)
+	}
+	if raw, err := os.ReadFile(closed); err != nil || string(raw) != "# Notes" {
+		t.Fatalf("closing changed the file on disk: %q, %v", raw, err)
+	}
+	if result, err := api.workspaceAction(request); err != nil || result.WorkspaceChanged {
+		t.Fatalf("repeating close should be a no-op: %+v, %v", result, err)
 	}
 }

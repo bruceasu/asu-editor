@@ -38,7 +38,7 @@ trap 'exit 1' HUP INT TERM
 package="$stage/$name"
 mkdir -- "$package"
 cd -- "$root"
-GOOS= GOARCH= CGO_ENABLED= go run ./tools/pack-assets
+GOOS= GOARCH= CGO_ENABLED= go run ./tools/pack-assets "$package/languages"
 GOOS= GOARCH= CGO_ENABLED= go run ./tools/linux-plugins "$arch" "$package/plugins"
 GOOS=linux GOARCH="$arch" CGO_ENABLED=0 go build -tags compressed -trimpath -ldflags "$flags" -o "$package/asu-editor" ./cmd/asu-editor
 chmod 755 "$package/asu-editor"

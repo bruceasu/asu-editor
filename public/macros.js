@@ -5,8 +5,8 @@
   const maxSteps = 500;
   const maxDocumentLength = 16 * 1024 * 1024;
 
-  function mountMacros({getView, getDocument, ensureEditing, showDialog, confirm, openCC, sortLines}) {
-    const tools = window.asuTextTools.createTools(openCC, sortLines);
+  function mountMacros({getView, getDocument, ensureEditing, showDialog, confirm, openCC, sortLines, textPlugins = []}) {
+    const tools = [...window.asuTextTools.createTools(openCC, sortLines), ...textPlugins];
     const toolMap = new Map(tools.map(tool => [tool.id, tool]));
     const toolDialog = byId('text-tools-dialog'), action = byId('text-tool-action');
     const option = byId('text-tool-parameter'), value = byId('text-tool-value'), choice = byId('text-tool-choice');
@@ -379,9 +379,9 @@
 
     return {
       beforeSwitch,
-      commands: () => playing || applying ? [] : [
-        ...tools.map(tool => ({label:tool.label, category:t('文字工具'), keywords:tool.keywords, run:() => showTool(tool.id)})),
-        ...(!recording ? named.map(macro => ({label:macro.name, category:'Macro', keywords:'replay 巨集 重播', run:() => replay(macro.steps)})) : []),
+      commands: (all = false) => !all && (playing || applying) ? [] : [
+        ...tools.map(tool => ({id:"text-tool." + tool.id, label:tool.label, category:t('文字工具'), keywords:tool.keywords, run:() => showTool(tool.id)})),
+        ...(all || !recording ? named.map(macro => ({id:"macro." + macro.id, label:macro.name, category:'Macro', keywords:'replay 巨集 重播', run:() => replay(macro.steps)})) : []),
       ],
     };
   }
