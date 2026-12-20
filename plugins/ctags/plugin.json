@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "id": "ctags",
+  "platforms": {
+    "windows-amd64": {"executable": "windows-amd64/ctags.exe"},
+    "linux-amd64": {"executable": "linux-amd64/ctags"},
+    "linux-arm64": {"executable": "linux-arm64/ctags"}
+  }
+}

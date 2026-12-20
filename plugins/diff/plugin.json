@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "id": "diff",
+  "platforms": {
+    "windows-amd64": {"executable": "windows-amd64/diff.exe"},
+    "linux-amd64": {"executable": "linux-amd64/diff"},
+    "linux-arm64": {"executable": "linux-arm64/diff"}
+  }
+}

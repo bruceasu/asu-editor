@@ -1,0 +1,29 @@
+# Copy to ~/.config/asu-editor/config.toml (Windows: %USERPROFILE%\.config\asu-editor\config.toml).
+# AI translation and AI writing share the provider below. Restart is not required after editing this file.
+
+[ai]
+provider = "codex" # openai, deepseek, or codex
+timeout_seconds = 300
+
+[ai.openai]
+model = "gpt-6-luna" # Choose a model available on your account.
+api_key_env = "OPENAI_API_KEY"
+# api_key = "..." # Optional. A literal key takes precedence over the environment.
+# base_url = "https://api.openai.com/v1"
+
+[ai.deepseek]
+model = "deepseek-v4-flash"
+api_key_env = "DEEPSEEK_API_KEY"
+# api_key = "..."
+# base_url = "https://api.deepseek.com"
+
+[ai.codex]
+api_key_env = "ASU_CODEX_API_KEY"
+# api_key = "..."
+# model = "..." # Required with an API key; otherwise Codex can select its default.
+# executable = 'C:\path\to\codex.exe' # Optional. Can also be an absolute Linux path.
+# auth_file = '/path/to/auth.json' # Defaults to $CODEX_HOME/auth.json or ~/.codex/auth.json.
+
+[ai_writing]
+max_input_bytes = 8192 # Counts the UTF-8 prompt, source excerpt and recent dialogue.
+max_output_tokens = 2048 # Sent as a token limit to OpenAI and DeepSeek.

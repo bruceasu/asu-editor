@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "id": "opencc",
+  "platforms": {
+    "windows-amd64": {
+      "executable": "windows-amd64/bin/opencc.exe",
+      "configDir": "windows-amd64/share/opencc"
+    },
+    "linux-amd64": {"executable": "linux-amd64/opencc", "configDir": "linux-amd64/share/opencc"},
+    "linux-arm64": {"executable": "linux-arm64/opencc", "configDir": "linux-arm64/share/opencc"}
+  }
+}

@@ -1,0 +1,1 @@
+import{Hn as e}from"./mermaid.core-T9VLT4KO.js";var t=class{constructor(e){this.init=e,this.records=this.init()}static{e(this,`ImperativeState`)}reset(){this.records=this.init()}};export{t};

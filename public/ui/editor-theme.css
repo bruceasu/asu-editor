@@ -1,0 +1,232 @@
+.task-rich-editor { min-width: 0; }
+.source-editor-panel {
+  height: var(--editor-height);
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--theme-radius);
+  overflow: hidden;
+  background: var(--bg);
+  --source-keyword: #c8a6ff;
+  --source-string: #a7d98c;
+  --source-literal: #ffc490;
+}
+.source-editor-panel:fullscreen { height: 100%; }
+:root[data-editor-theme="light"] .source-editor-panel {
+  --source-keyword: #67359a;
+  --source-string: #376224;
+  --source-literal: #913f14;
+}
+.task-rich-editor .source-editor-panel .cm-editor {
+  font-size: calc(16px * var(--reading-zoom, 1));
+  font-family: var(--source-font, ui-monospace, monospace);
+}
+.task-rich-editor .source-editor-panel .cm-scroller { font-family: inherit; }
+.task-rich-editor .source-editor-panel .cm-search .cm-button {
+  background: var(--nav);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: var(--theme-radius, 4px);
+  cursor: pointer;
+}
+.task-rich-editor .source-editor-panel .cm-search .cm-button:hover {
+  background: var(--nav2);
+}
+.task-rich-editor .source-editor-panel .cm-search :is(.cm-button, .cm-textfield, button[name="close"]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.task-rich-editor .source-editor-panel .cm-search input[type="checkbox"] { accent-color: var(--accent); }
+.task-rich-editor .source-editor-panel .cm-search .cm-textfield::placeholder { color: var(--muted); opacity: 1; }
+/* Use the application palette for the editor surfaces, menus and controls. */
+.task-rich-editor .cherry:is(.theme__dark, .theme__default) {
+  --primary-color: var(--accent);
+  --secondary-color: color-mix(in srgb, var(--accent) 14%, var(--nav));
+  --base-font-color: var(--text);
+  --base-editor-bg: var(--bg);
+  --base-previewer-bg: color-mix(in srgb, var(--panel) 55%, var(--bg));
+  --base-border-color: var(--line);
+  --drag-border-color: var(--line);
+  --toolbar-bg: var(--nav);
+  --toolbar-shadow: none;
+  --toolbar-btn-color: var(--muted);
+  --toolbar-btn-hover-bg: var(--nav2);
+  --toolbar-btn-hover-color: var(--text);
+  --toolbar-btn-active-bg: var(--secondary-color);
+  --toolbar-split-color: var(--line);
+  --dropdown-bg: var(--panel);
+  --dropdown-border: var(--line);
+  --dropdown-item-color: var(--text);
+  --dropdown-item-hover-bg: var(--nav2);
+  --dropdown-item-hover-color: var(--text);
+  --dropdown-item-active-color: var(--accent);
+  --bubble-bg: var(--panel);
+  --bubble-border: var(--line);
+  --editor-header-color: var(--accent);
+  --editor-link-color: var(--accent);
+  --editor-url-color: var(--muted);
+  --editor-comment-color: var(--muted);
+  --editor-active-line-bg: color-mix(in srgb, var(--text) 5%, transparent);
+  --editor-selection-bg: color-mix(in srgb, var(--accent) 22%, transparent);
+  --md-heading-color: var(--text);
+  --md-link-color: var(--accent);
+  --md-inline-code-color: var(--accent);
+  --md-inline-code-bg: var(--nav2);
+  --accordion-bg: var(--base-previewer-bg);
+  --accordion-border: var(--line);
+  --accordion-summary-bg: var(--nav2);
+  --accordion-summary-hover-bg: color-mix(in srgb, var(--accent) 15%, var(--nav2));
+  --accordion-summary-color: var(--text);
+  --accordion-body-bg: var(--base-previewer-bg);
+  --accordion-body-border: var(--line);
+  --accordion-body-color: var(--text);
+  max-width: 100%;
+  border: 1px solid var(--line);
+  border-radius: var(--theme-radius, 5px);
+  background: var(--base-editor-bg);
+}
+.task-rich-editor .cherry:is(.theme__dark, .theme__default) :is(.cherry-editor, .cherry-previewer) {
+  min-height: calc(100% - var(--task-toolbar-height, var(--height-toolbar)));
+  max-height: calc(100% - var(--task-toolbar-height, var(--height-toolbar)));
+}
+.task-rich-editor .cherry-previewer { overflow: auto; }
+.task-rich-editor .cherry-previewer svg { max-width: 100%; }
+.task-rich-editor .cherry :is(.cherry-editor, .cherry-previewer) {
+  --font-size-xs: calc(12px * var(--reading-zoom, 1));
+  --font-size-sm: calc(14px * var(--reading-zoom, 1));
+  --font-size-md: calc(16px * var(--reading-zoom, 1));
+  --font-size-2xl: calc(24px * var(--reading-zoom, 1));
+}
+.task-rich-editor .cherry .cherry-editor .cm-editor {
+  font-family: var(--source-font, var(--font-family-sans)), var(--font-family-sans);
+}
+.task-rich-editor .cherry .cherry-editor .cm-editor :is(.cm-comment, .cm-whitespace, .cm-tab) {
+  font-family: var(--source-font, var(--font-family-mono)), var(--font-family-mono);
+}
+.task-rich-editor .cherry .cherry-previewer {
+  font-family: var(--preview-font, var(--font-family-sans)), var(--font-family-sans);
+  font-size: var(--font-size-md);
+}
+
+/* Cherry positions this panel like a toolbar dropdown. Keep the settings within the viewport. */
+.shortcut-settings-host { display: contents !important; }
+.task-rich-editor .cherry .cherry-shortcut-key-config-panel-wrapper {
+  position: fixed;
+  inset: 0 !important;
+  width: min(32rem, calc(100vw - 2rem)) !important;
+  height: min(33rem, calc(100dvh - 2rem)) !important;
+  margin: auto !important;
+  border-radius: var(--theme-radius);
+  box-shadow: 0 12px 36px #0005;
+  overflow: hidden;
+  z-index: 20;
+}
+.shortcut-settings-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px var(--shortcut-panel-padding-x);
+}
+.shortcut-settings-header h2 { margin: 0; font-size: 18px; }
+.app-shortcuts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 6px 12px;
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+}
+.app-shortcuts kbd { display: inline-block; min-width: 5em; }
+.task-rich-editor .cherry .cherry-shortcut-key-config-panel-wrapper .shortcut-panels {
+  min-height: 0;
+  scrollbar-width: thin;
+}
+.task-rich-editor .cherry .cherry-shortcut-key-config-panel-wrapper .shortcut-panels::-webkit-scrollbar {
+  display: initial;
+  width: 8px;
+}
+.task-rich-editor .cherry .cherry-shortcut-key-config-panel-wrapper .shortcut-key-item {
+  gap: 8px;
+  white-space: normal;
+}
+.task-rich-editor .cherry .cherry-shortcut-key-config-panel-wrapper .shortcut-key-config-panel-kbd {
+  flex-wrap: wrap;
+}
+
+.task-editor-modes { display: flex; flex-wrap: wrap; gap: 4px; margin-inline-start: auto; }
+.task-editor-modes .task-toolbar-icon[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 15%, var(--nav));
+}
+.task-diagram-dialog {
+  width: min(96vw, 1600px);
+  max-width: none;
+  height: min(92dvh, 960px);
+  max-height: none;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text);
+}
+.task-diagram-dialog[open] { display: flex; flex-direction: column; gap: 8px; }
+.task-diagram-dialog::backdrop { background: #04080bcc; }
+.task-diagram-bar { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+.task-diagram-bar h2 { margin: 0 auto 0 0; font-size: 18px; align-self: center; }
+.task-diagram-bar select { max-width: min(34em, 75vw); }
+#task-diagram-status { margin: 0; color: var(--muted); }
+#task-diagram-status:empty { display: none; }
+#task-diagram-frame { flex: 1; min-height: 0; }
+#task-diagram-frame iframe { width: 100%; height: 100%; border: 1px solid var(--line); border-radius: 4px; }
+@media (max-width: 760px) {
+  .task-diagram-dialog { width: 100vw; height: 100dvh; margin: 0; padding: 8px; border-radius: 0; }
+  .task-diagram-bar h2 { width: 100%; }
+  .task-editor-modes { margin-inline-start: 0; }
+}
+
+.task-rich-editor .cherry-toolbar {
+  flex-wrap: wrap;
+  row-gap: 4px;
+  border-bottom: 1px solid var(--line);
+  border-start-start-radius: var(--theme-radius, 5px);
+  border-start-end-radius: var(--theme-radius, 5px);
+}
+.task-rich-editor .task-editor-modes { margin-inline-start: 6px; align-self: center; }
+
+.task-archyne-renderer { position: fixed; inset: 0 auto auto -2000px; width: 1100px; height: 720px; border: 0; pointer-events: none; }
+.task-archyne-preview { display: block; max-width: 100%; height: auto; margin: 12px auto; border-radius: 5px; }
+.task-archyne-status { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 8px 0; color: var(--muted); }
+
+.task-rich-editor .cherry.cherry--no-toolbar .cherry-toolbar { display: flex; height: auto; }
+
+.task-rich-editor .cherry-toolbar.preview-only .cherry-toolbar-fullscreen { display: inline-flex; }
+
+.task-toolbar-icon {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.task-toolbar-icon:hover, .task-toolbar-icon:focus-within {
+  color: var(--text);
+  background: var(--nav2);
+}
+.task-toolbar-icon svg {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+

@@ -1,0 +1,526 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>ASU Editor</title>
+  <link rel="icon" type="image/vnd.microsoft.icon" href="/favicon.ico">
+  <link rel="stylesheet" href="/editor.css">
+  <link rel="stylesheet" href="/workspace.css">
+  <link rel="stylesheet" href="/ui/editor-theme.css">
+  <link rel="stylesheet" href="/ui/cherry-toolbar-icons.css">
+  <script src="/i18n.js" defer></script>
+  <script src="/ui/editor-shortcuts.js" defer></script>
+  <script src="/ui/markdown-editor.js" defer></script>
+  <script src="/ui/task-diagrams.js" defer></script>
+  <script src="/workspace.js" defer></script>
+  <script src="/command-palette.js" defer></script>
+  <script src="/editor-display.js" defer></script>
+  <script src="/draft-cache.js" defer></script>
+  <script src="/text-tools.js" defer></script>
+  <script src="/ai-translation.js" defer></script>
+  <script src="/ai-writing.js" defer></script>
+  <script src="/macros.js" defer></script>
+  <script src="/editor.js" defer></script>
+</head>
+<body>
+  <header class="document-bar">
+    <h1>ASU Editor</h1>
+    <nav class="app-menu-bar" id="app-menu-bar" aria-label="主選單" inert>
+      <details class="app-menu" name="editor-menu" id="document-menu">
+        <summary>文件</summary>
+        <div class="app-menu-panel">
+          <button id="new-document" type="button" disabled aria-keyshortcuts="Control+N"><span>新增</span><kbd>Ctrl+N</kbd></button>
+          <button id="open-document" type="button" disabled aria-keyshortcuts="Control+O"><span>開啟…</span><kbd>Ctrl+O</kbd></button>
+          <button id="quick-open" type="button" aria-haspopup="dialog" aria-controls="command-palette" aria-keyshortcuts="Control+E"><span>快速開啟…</span><kbd>Ctrl+E</kbd></button>
+          <button id="open-with-encoding" type="button">指定編碼開啟…</button>
+          <hr>
+          <button id="save-document" type="button" disabled><span>儲存</span><kbd id="save-shortcut">Ctrl+S</kbd></button>
+          <button id="save-as-document" type="button">另存新檔…</button>
+          <button id="save-elevated" type="button">以管理員權限儲存…</button>
+          <button id="rename-document" type="button">重新命名…</button>
+          <button id="download-document" type="button">下載副本</button>
+          <hr>
+          <button id="reload-document" type="button">重新載入</button>
+          <button id="reload-with-encoding" type="button">指定編碼重新載入…</button>
+          <label class="app-menu-field">文件編碼 <select id="document-encoding" disabled></select></label>
+          <label class="app-menu-field">行尾格式 <select id="document-eol" disabled>
+            <option value="lf">LF</option><option value="crlf">CRLF</option><option value="cr">CR</option>
+          </select></label>
+        </div>
+      </details>
+      <details class="app-menu" name="editor-menu">
+        <summary>編輯</summary>
+        <div class="app-menu-panel">
+          <button type="button" data-toolbar-action="undo">復原</button>
+          <button type="button" data-toolbar-action="redo">重做</button>
+          <hr>
+          <button type="button" data-toolbar-right-action="search">搜尋及取代</button>
+          <button id="open-command-palette" type="button" aria-haspopup="dialog" aria-controls="command-palette"><span>命令面板…</span><kbd>Ctrl+Shift+P</kbd></button>
+        </div>
+      </details>
+      <details class="app-menu" name="editor-menu">
+        <summary>檢視</summary>
+        <div class="app-menu-panel view-menu-panel">
+          <button class="menu-toggle" id="toggle-outline" type="button" aria-controls="editor-outline" aria-pressed="false"><span>標題大綱</span><kbd></kbd></button>
+          <button id="scan-source-outline" type="button" disabled>掃描程式碼符號</button>
+          <hr>
+          <button type="button" data-menu-mode="editOnly" aria-pressed="true">編輯模式</button>
+          <button type="button" data-menu-mode="previewOnly" aria-pressed="false">預覽模式</button>
+          <button type="button" data-menu-mode="edit&amp;preview" aria-pressed="false">雙欄模式</button>
+          <button class="menu-toggle" id="toggle-line-numbers" type="button" aria-controls="markdown" aria-pressed="true">顯示行號</button>
+          <button type="button" data-toolbar-right-action="fullScreen">禪模式</button>
+          <hr>
+          <button id="next-document" type="button" disabled aria-keyshortcuts="Control+Tab Alt+PageDown"><span>下一個文件分頁</span><kbd>Ctrl+Tab</kbd></button>
+          <button id="previous-document" type="button" disabled aria-keyshortcuts="Control+Shift+Tab Alt+PageUp"><span>上一個文件分頁</span><kbd>Ctrl+Shift+Tab</kbd></button>
+        </div>
+      </details>
+      <details class="app-menu" name="editor-menu">
+        <summary>工作區</summary>
+        <div class="app-menu-panel">
+          <button class="menu-toggle" id="toggle-workspace" type="button" aria-pressed="false" aria-controls="workspace-panel"><span>顯示工作區</span><kbd></kbd></button>
+          <button id="create-workspace" type="button">新增工作區…</button>
+          <button id="open-workspace-folder" type="button">開啟資料夾為工作區…</button>
+        </div>
+      </details>
+      <details class="app-menu" name="editor-menu">
+        <summary>設定</summary>
+        <div class="app-menu-panel">
+          <label class="app-menu-field">介面語言 <select id="interface-language">
+            <option value="zh-Hant" translate="no">繁體中文</option>
+            <option value="en" translate="no">English</option>
+            <option value="ja" translate="no">日本語</option>
+          </select></label>
+          <label class="app-menu-field">主題 <select id="editor-theme">
+            <option value="asu">ASU</option>
+            <option value="hud">HUD</option>
+            <option value="rpg">RPG</option>
+            <option value="light">Light</option>
+          </select></label>
+          <button id="open-display-settings" type="button" aria-haspopup="dialog" aria-controls="display-settings">字體與縮放…</button>
+          <button id="menu-shortcut-settings" type="button" aria-keyshortcuts="Control+/"><span>快捷鍵設定</span><kbd>Ctrl+/</kbd></button>
+        </div>
+      </details>
+      <details class="app-menu" name="editor-menu">
+        <summary>工具</summary>
+        <div class="app-menu-panel">
+          <button id="open-text-tools" type="button" aria-haspopup="dialog">文字工具…</button>
+          <button id="open-ai-translation" type="button" aria-haspopup="dialog">AI 翻譯…</button>
+          <button id="open-ai-writing" type="button" aria-controls="ai-writing-panel" aria-pressed="false">AI 寫作</button>
+          <button id="open-diff" type="button" aria-haspopup="dialog">比較文件…</button>
+          <hr>
+          <button id="macro-record" type="button">開始錄製 Macro</button>
+          <button id="macro-stop" type="button" disabled>停止錄製</button>
+          <button id="macro-play-last" type="button" disabled>重播最近 Macro</button>
+          <button id="macro-manage" type="button" aria-haspopup="dialog">管理 Macro…</button>
+        </div>
+      </details>
+      <details class="app-menu" name="editor-menu">
+        <summary>說明</summary>
+        <div class="app-menu-panel">
+          <button id="open-about" type="button" aria-haspopup="dialog" aria-controls="about-dialog">關於 ASU Editor</button>
+        </div>
+      </details>
+    </nav>
+    <input id="document-file" type="file" multiple hidden>
+  </header>
+  <div class="document-tabs" id="document-tabs" role="tablist" aria-label="已開啟文件" hidden></div>
+  <main id="editor-workspace">
+    <aside class="workspace-panel" id="workspace-panel" aria-labelledby="workspace-heading" hidden>
+        <div class="workspace-header">
+          <h2 id="workspace-heading">工作區</h2>
+          <div class="workspace-toolbar" role="group" aria-label="工作區操作">
+            <button class="workspace-icon-button" data-icon="file-add" id="workspace-add-files" type="button" aria-label="加入檔案" title="加入檔案"></button>
+            <button class="workspace-icon-button" data-icon="folder-add" id="workspace-add-folder" type="button" aria-label="加入資料夾" title="加入資料夾"></button>
+            <button class="workspace-icon-button" data-icon="refresh" id="workspace-refresh" type="button" aria-label="重新整理" title="重新整理"></button>
+            <button class="workspace-icon-button" data-icon="more" id="workspace-more" type="button" aria-label="更多工作區操作" title="更多工作區操作" aria-haspopup="menu" aria-expanded="false" aria-controls="workspace-context-menu"></button>
+          </div>
+        </div>
+        <select id="workspace-select" aria-label="目前工作區"></select>
+        <nav class="workspace-location" aria-label="工作區位置">
+          <button class="workspace-icon-button" data-icon="back" id="workspace-back" type="button" aria-label="上一層" title="上一層" hidden></button>
+          <span id="workspace-location">工作區根目錄</span>
+        </nav>
+        <ul class="workspace-entries" id="workspace-entries" aria-label="檔案及資料夾" tabindex="0"></ul>
+        <p id="workspace-status" role="status"></p>
+    </aside>
+    <div id="markdown" class="task-rich-editor" role="tabpanel" aria-label="Markdown 編輯器"></div>
+    <nav class="editor-outline" id="editor-outline" aria-label="標題大綱" hidden>
+      <p id="outline-empty">目前未有標題。</p>
+      <ul id="outline-headings"></ul>
+    </nav>
+    <aside class="ai-writing-panel" id="ai-writing-panel" aria-labelledby="ai-writing-title" hidden>
+      <header class="ai-writing-header">
+        <h2 id="ai-writing-title">AI 寫作</h2>
+        <button class="btn" id="ai-writing-outline" type="button">大綱</button>
+        <button class="btn" id="ai-writing-close" type="button" aria-label="關閉 AI 寫作">關閉</button>
+      </header>
+      <div class="ai-writing-body">
+        <section class="ai-writing-suggestions" aria-labelledby="ai-writing-suggestions-title">
+          <div class="ai-writing-suggestions-header">
+            <h3 id="ai-writing-suggestions-title">內容建議</h3>
+            <button class="btn" id="ai-writing-advice-refresh" type="button">更新建議</button>
+            <button class="btn" id="ai-writing-advice-stop" type="button" hidden>停止</button>
+          </div>
+          <p class="ai-writing-meta">開啟面板時，會自動將選取文字或游標附近的內容傳送給已設定的 AI 服務。</p>
+          <p class="ai-writing-meta" id="ai-writing-advice-status" role="status"></p>
+          <details id="ai-writing-advice-source" hidden>
+            <summary id="ai-writing-advice-source-label">分析的內容</summary>
+            <pre id="ai-writing-advice-excerpt"></pre>
+          </details>
+          <div class="ai-markdown" id="ai-writing-advice" tabindex="0" hidden></div>
+        </section>
+        <form id="ai-writing-form">
+          <div class="ai-writing-fields">
+            <label class="field">操作
+              <select id="ai-writing-action">
+                <option value="custom">自訂／續改草稿</option><option value="proofread">校對</option>
+                <option value="rewrite">潤色</option><option value="continue">續寫</option>
+                <option value="outline">寫大綱</option><option value="summarize">摘要</option>
+              </select>
+            </label>
+            <label class="field">新增上下文
+              <select id="ai-writing-scope">
+                <option value="none">無</option><option value="selection">選取文字</option>
+                <option value="cursor">游標附近</option><option value="document">整份文件</option>
+              </select>
+            </label>
+          </div>
+          <label class="field">寫作要求 <textarea id="ai-writing-instruction" rows="3" maxlength="8192" placeholder="例如：將語氣改得簡潔、禮貌"></textarea></label>
+          <p class="ai-writing-meta" id="ai-writing-context"></p>
+          <div class="ai-writing-actions">
+            <button class="btn" id="ai-writing-reset" type="button">新對話</button>
+            <button class="btn" id="ai-writing-stop" type="button" hidden>停止</button>
+            <button class="btn primary" id="ai-writing-send" type="submit">生成</button>
+          </div>
+        </form>
+        <p id="ai-writing-status" role="status"></p>
+        <div id="ai-writing-result" hidden>
+          <h3>草稿</h3>
+          <div class="ai-markdown" id="ai-writing-draft" tabindex="0"></div>
+          <div class="ai-writing-actions">
+            <button class="btn" id="ai-writing-copy" type="button">複製</button>
+            <button class="btn" id="ai-writing-insert" type="button">插入</button>
+            <button class="btn" id="ai-writing-compare" type="button">比較差異</button>
+          </div>
+        </div>
+        <details id="ai-writing-history" hidden>
+          <summary>最近對話</summary>
+          <ol id="ai-writing-turns"></ol>
+        </details>
+      </div>
+    </aside>
+    <div id="editor-modes" class="task-editor-modes" role="group" aria-label="編輯器視圖" hidden>
+      <button type="button" class="task-toolbar-icon" data-mode="editOnly" aria-label="編輯" title="編輯" aria-pressed="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-6m-9 2 .7-3 6.9-6.9a1.4 1.4 0 0 1 2 2l-6.9 6.9L10 14Z"/></svg>
+      </button>
+      <button type="button" class="task-toolbar-icon" data-mode="previewOnly" aria-label="預覽" title="預覽" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.4-5.8 9.5-5.8 9.5 5.8 9.5 5.8-3.4 5.8-9.5 5.8S2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.5"/></svg>
+      </button>
+      <button type="button" class="task-toolbar-icon" data-mode="edit&amp;preview" aria-label="雙欄" title="雙欄" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M12 5v14M6.5 9h2m-2 3h2m7-3h2m-2 3h2"/></svg>
+      </button>
+      <select id="mermaid-template" aria-label="插入 Mermaid 模板">
+        <option value="">Mermaid 模板</option>
+        <option value="flowchart">流程圖</option><option value="sequence">時序圖</option>
+        <option value="state">狀態圖</option><option value="class">類圖</option>
+        <option value="er">實體關係圖</option><option value="architecture">架構圖</option>
+        <option value="gantt">甘特圖</option><option value="mindmap">心智圖</option>
+      </select>
+      <button type="button" class="btn" id="open-diagram">圖形畫布</button>
+    </div>
+  </main>
+  <div class="workspace-context-menu" id="workspace-context-menu" role="menu" aria-label="工作區操作" hidden>
+    <button type="button" role="menuitem" tabindex="-1" data-scope="entry" data-icon="open" id="workspace-open-entry">開啟</button>
+    <button type="button" role="menuitem" tabindex="-1" data-scope="folder" data-icon="file-add" id="workspace-new-file">新建檔案…</button>
+    <button type="button" role="menuitem" tabindex="-1" data-scope="folder" data-icon="folder-add" id="workspace-new-folder">新建資料夾…</button>
+    <button type="button" role="menuitem" tabindex="-1" data-scope="workspace" data-icon="file-add" id="workspace-add-current">加入目前文件</button>
+    <button type="button" role="menuitem" tabindex="-1" data-scope="workspace" data-icon="rename" id="workspace-rename">工作區改名…</button>
+    <button type="button" role="menuitem" tabindex="-1" data-scope="entry" data-icon="rename" id="workspace-rename-entry">改名…</button>
+    <button type="button" role="menuitem" tabindex="-1" data-scope="entry" data-icon="copy" id="workspace-copy-entry">加入其他工作區…</button>
+    <button type="button" role="menuitem" tabindex="-1" data-scope="entry" data-icon="move" id="workspace-move-entry">移到其他工作區…</button>
+    <button type="button" role="menuitem" tabindex="-1" data-scope="entry" data-icon="remove" id="workspace-remove-entry">從工作區移除</button>
+    <button type="button" role="menuitem" tabindex="-1" data-scope="workspace" data-icon="trash" id="workspace-delete">刪除工作區…</button>
+    <button class="workspace-delete-disk" type="button" role="menuitem" tabindex="-1" data-scope="entry" data-icon="trash" id="workspace-delete-entry">從磁碟刪除…</button>
+  </div>
+  <footer class="editor-statusbar" aria-label="編輯器狀態列">
+    <div class="status-messages">
+      <span id="editor-status" role="status">載入編輯器…</span>
+      <span id="draft-cache-status" role="status" hidden></span>
+      <span id="macro-status" role="status" hidden></span>
+    </div>
+    <div class="status-document" role="group" aria-label="目前文件狀態">
+      <span id="line-count" class="status-line-count"></span>
+      <button id="status-position" class="status-control" type="button" aria-haspopup="dialog" aria-keyshortcuts="Control+G" title="跳到指定行…" disabled>—</button>
+      <span id="status-selection" class="status-selection" hidden></span>
+      <button id="status-encoding" class="status-control" type="button" aria-haspopup="dialog" title="文件編碼" disabled>UTF-8</button>
+      <label class="status-eol" id="status-eol-label" title="行尾格式">
+        <select id="status-eol" class="status-control" aria-label="行尾格式" disabled>
+          <option value="lf">LF</option><option value="crlf">CRLF</option><option value="cr">CR</option>
+        </select>
+      </label>
+      <button id="document-language" class="status-control" type="button" aria-haspopup="dialog" title="切換語言模式…" disabled>—</button>
+    </div>
+  </footer>
+  <dialog class="editor-dialog" id="status-position-dialog" aria-labelledby="status-position-title">
+    <form method="dialog">
+      <h2 id="status-position-title">跳到指定行…</h2>
+      <label class="field">行號或行號:欄號
+        <input id="status-position-input" pattern="[0-9]+(:[0-9]+)?" placeholder="42:8" autocomplete="off" spellcheck="false" required autofocus>
+      </label>
+      <div class="dialog-actions">
+        <button class="btn" type="button" data-dialog-cancel>取消</button>
+        <button class="btn primary" type="submit">前往</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog class="editor-dialog" id="status-encoding-dialog" aria-labelledby="status-encoding-title">
+    <form method="dialog">
+      <h2 id="status-encoding-title">文件編碼</h2>
+      <label class="field">操作
+        <select id="status-encoding-action" autofocus>
+          <option value="reopen">用指定編碼重新載入</option>
+          <option value="save">用指定編碼儲存</option>
+        </select>
+      </label>
+      <div class="dialog-actions">
+        <button class="btn" type="button" data-dialog-cancel>取消</button>
+        <button class="btn primary" type="submit">繼續</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog class="editor-dialog" id="status-language-dialog" aria-labelledby="status-language-title">
+    <form method="dialog">
+      <h2 id="status-language-title">切換語言模式…</h2>
+      <label class="field">語言模式 <select id="status-language-input" autofocus></select></label>
+      <div class="dialog-actions">
+        <button class="btn" type="button" data-dialog-cancel>取消</button>
+        <button class="btn primary" type="submit">套用</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog class="editor-dialog command-palette" id="command-palette" aria-labelledby="command-palette-title">
+    <div class="command-palette-header">
+      <h2 id="command-palette-title">命令面板</h2>
+      <button class="btn" id="command-palette-close" type="button">關閉</button>
+    </div>
+    <input id="command-palette-query" type="text" role="combobox" aria-label="搜尋指令或已開啟文件" aria-controls="command-palette-results" aria-expanded="true" aria-autocomplete="list" placeholder="搜尋指令、文件，或用 / 搜尋內容" autocomplete="off" spellcheck="false" autofocus>
+    <ul class="command-palette-results" id="command-palette-results" role="listbox" aria-label="搜尋結果"></ul>
+    <p class="command-palette-empty" id="command-palette-empty" role="status" hidden></p>
+  </dialog>
+  <dialog class="editor-dialog" id="display-settings" aria-labelledby="display-settings-title">
+    <form method="dialog">
+      <h2 id="display-settings-title">字體與縮放</h2>
+      <div class="display-settings-fields">
+        <div class="font-field">
+          <label class="field" id="source-font-label">編輯字體 <input id="source-font" list="editor-fonts" placeholder="預設字體" autocomplete="off" spellcheck="false" maxlength="120" autofocus></label>
+          <button class="btn" type="button" data-font-picker="source-font" aria-describedby="source-font-label">選擇字體…</button>
+        </div>
+        <div class="font-field">
+          <label class="field" id="preview-font-label">預覽字體 <input id="preview-font" list="editor-fonts" placeholder="預設字體" autocomplete="off" spellcheck="false" maxlength="120"></label>
+          <button class="btn" type="button" data-font-picker="preview-font" aria-describedby="preview-font-label">選擇字體…</button>
+        </div>
+        <label class="field">預設 CJK 字形 <select id="cjk-font-variant">
+          <option value="HAN_T">HAN_T · 臺灣繁體</option><option value="HAN_HK">HAN_HK · 香港繁體</option>
+          <option value="HAN_S">HAN_S · 簡體</option><option value="Japanese">Japanese · 日文</option>
+        </select></label>
+        <div class="font-field">
+          <label class="field" id="latin-font-label">Latin 字體覆蓋 <input id="latin-font" list="editor-fonts" placeholder="沿用編輯／預覽字體" autocomplete="off" spellcheck="false" maxlength="120"></label>
+          <button class="btn" type="button" data-font-picker="latin-font" aria-describedby="latin-font-label">選擇字體…</button>
+        </div>
+        <div class="font-field">
+          <label class="field" id="cjk-font-label">CJK 字體覆蓋 <input id="cjk-font" list="editor-fonts" placeholder="沿用編輯／預覽字體" autocomplete="off" spellcheck="false" maxlength="120"></label>
+          <button class="btn" type="button" data-font-picker="cjk-font" aria-describedby="cjk-font-label">選擇字體…</button>
+        </div>
+        <datalist id="editor-fonts">
+          <option value="system-ui">系統字體</option>
+          <option value="monospace">等寬字體</option>
+          <option value="sans-serif">無襯線</option>
+          <option value="serif">襯線</option>
+          <option value="Consolas"></option>
+          <option value="Microsoft JhengHei">微軟正黑體</option>
+          <option value="Noto Sans CJK TC"></option>
+          <option value="Noto Serif CJK TC"></option>
+        </datalist>
+        <div class="display-zoom">
+          <span id="font-discovery-status" role="status"></span>
+          <button class="btn" id="discover-fonts" type="button">讀取系統字體</button>
+        </div>
+        <div class="display-zoom">
+          <label for="editor-zoom">編輯及預覽文字縮放</label>
+          <output id="editor-zoom-value" for="editor-zoom">100%</output>
+          <input id="editor-zoom" type="range" min="60" max="200" step="10" value="100">
+          <button class="btn" id="reset-editor-zoom" type="button">重設</button>
+        </div>
+      </div>
+      <div class="dialog-actions"><button class="btn primary" type="submit">完成</button></div>
+    </form>
+  </dialog>
+  <dialog class="editor-dialog" id="font-picker" aria-labelledby="font-picker-title">
+    <form method="dialog">
+      <h2 id="font-picker-title">選擇字體</h2>
+      <div class="display-settings-fields">
+        <input id="font-query" type="search" placeholder="搜尋字體" aria-label="搜尋字體" autocomplete="off" spellcheck="false" autofocus>
+        <select id="font-matches" size="8" aria-label="字體清單"></select>
+        <p id="font-no-matches" role="status" hidden>搵唔到符合嘅字體。</p>
+      </div>
+      <div class="dialog-actions">
+        <button class="btn" id="font-cancel" type="button">取消</button>
+        <button class="btn primary" id="font-apply" type="submit">確定</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog class="editor-dialog" id="confirm-dialog" role="alertdialog" aria-labelledby="confirm-dialog-title" aria-describedby="confirm-dialog-message">
+    <form method="dialog">
+      <h2 id="confirm-dialog-title"></h2>
+      <p id="confirm-dialog-message"></p>
+      <div class="dialog-actions">
+        <button class="btn" type="button" data-dialog-cancel autofocus>取消</button>
+        <button class="btn primary" id="confirm-dialog-apply" type="submit"></button>
+      </div>
+    </form>
+  </dialog>
+  <dialog class="editor-dialog" id="workspace-dialog" aria-labelledby="workspace-dialog-title">
+    <form method="dialog">
+      <h2 id="workspace-dialog-title"></h2>
+      <label class="field" id="workspace-name-field">名稱 <input id="workspace-name" spellcheck="false"></label>
+      <label class="field" id="workspace-target-field">目的工作區 <select id="workspace-target"></select></label>
+      <div class="dialog-actions">
+        <button class="btn" type="button" data-dialog-cancel>取消</button>
+        <button class="btn primary" type="submit">確定</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog class="editor-dialog" id="about-dialog" aria-labelledby="about-title">
+    <form method="dialog">
+      <h2 id="about-title">關於 ASU Editor</h2>
+      <dl class="about-build">
+        <dt>版本</dt><dd id="about-version">載入中…</dd>
+        <dt>平台</dt><dd id="about-platform">載入中…</dd>
+      </dl>
+      <ul class="about-links">
+        <li><a href="/release/docs/usage.md" target="_blank" rel="noopener">使用指南</a></li>
+        <li><a href="/release/docs/Change" target="_blank" rel="noopener">更新記錄</a></li>
+        <li><a href="/release/COPYRIGHT.md" target="_blank" rel="noopener">版權及第三方授權</a></li>
+        <li><a href="/release/config.example.toml" download="config.example.toml">下載設定範例</a></li>
+      </ul>
+      <div class="dialog-actions"><button class="btn primary" type="submit" autofocus>關閉</button></div>
+    </form>
+  </dialog>
+  <dialog class="editor-dialog" id="encoding-dialog" aria-labelledby="encoding-dialog-title">
+    <form method="dialog">
+      <h2 id="encoding-dialog-title">選擇編碼</h2>
+      <label class="field">編碼 <select id="selected-encoding" autofocus></select></label>
+      <div class="dialog-actions">
+        <button class="btn" type="button" data-dialog-cancel>取消</button>
+        <button class="btn primary" type="submit">繼續</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog class="editor-dialog" id="text-tools-dialog" aria-labelledby="text-tools-title">
+    <form method="dialog">
+      <h2 id="text-tools-title">文字工具</h2>
+      <div class="display-settings-fields">
+        <label class="field">操作 <select id="text-tool-action" autofocus></select></label>
+        <label class="field" id="text-tool-parameter" hidden><span></span><input id="text-tool-value" autocomplete="off" spellcheck="false"><select id="text-tool-choice"></select></label>
+        <p id="text-tool-scope"></p>
+      </div>
+      <div class="dialog-actions">
+        <button class="btn" data-dialog-cancel type="button">取消</button>
+        <button class="btn primary" type="submit">執行</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog class="editor-dialog translation-dialog" id="ai-translation-dialog" aria-labelledby="ai-translation-title">
+    <form method="dialog">
+      <h2 id="ai-translation-title">AI 翻譯</h2>
+      <div class="display-settings-fields">
+        <label class="field">目標語言
+          <select id="ai-translation-target" autofocus>
+            <option value="en">英語</option><option value="ja">日語</option>
+            <option value="zh-Hans">簡體中文</option><option value="zh-Hant">繁體中文</option>
+            <option value="yue">廣東話</option>
+          </select>
+        </label>
+        <label class="field">翻譯範圍
+          <select id="ai-translation-scope"><option value="selection">選取文字</option><option value="document">整份文件</option></select>
+        </label>
+        <p>所選範圍嘅文字會傳送到設定嘅 AI 服務。</p>
+        <p id="ai-translation-status" role="status"></p>
+        <label class="field" id="ai-translation-result" hidden>譯文預覽
+          <textarea id="ai-translation-preview" spellcheck="false" readonly rows="9"></textarea>
+        </label>
+      </div>
+      <div class="dialog-actions">
+        <button class="btn" id="ai-translation-close" type="button">關閉</button>
+        <button class="btn primary" id="ai-translation-start" type="submit">翻譯</button>
+        <button class="btn primary" id="ai-translation-apply" type="button" hidden>取代原文</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog class="editor-dialog diff-dialog" id="ai-writing-review" aria-labelledby="ai-writing-review-title">
+    <form method="dialog">
+      <h2 id="ai-writing-review-title">比較寫作草稿</h2>
+      <div class="ai-writing-review-columns">
+        <section><h3>原文</h3><pre id="ai-writing-original" tabindex="0"></pre></section>
+        <section><h3>草稿</h3><pre id="ai-writing-replacement" tabindex="0"></pre></section>
+      </div>
+      <p id="ai-writing-review-status" role="status"></p>
+      <div class="dialog-actions">
+        <button class="btn" type="button" data-dialog-cancel>關閉</button>
+        <button class="btn primary" id="ai-writing-replace" type="submit">取代原文</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog class="editor-dialog diff-dialog" id="diff-dialog" aria-labelledby="diff-title">
+    <form method="dialog">
+      <h2 id="diff-title">比較文件</h2>
+      <p id="diff-current"></p>
+      <label class="field">比較基準 <select id="diff-baseline" autofocus></select></label>
+      <p id="diff-status" role="status"></p>
+      <pre id="diff-result" aria-label="文件差異" hidden></pre>
+      <div class="dialog-actions">
+        <button class="btn" id="diff-close" type="button">關閉</button>
+        <button class="btn primary" id="diff-compare" type="submit">比較</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog class="editor-dialog" id="macro-dialog" aria-labelledby="macro-title">
+    <form method="dialog">
+      <h2 id="macro-title">管理 Macro</h2>
+      <div class="display-settings-fields">
+        <label class="field">Macro <select id="macro-list" autofocus></select></label>
+        <label class="field">重播次數 <input id="macro-repeat" type="number" min="1" max="100" value="1" required></label>
+        <label class="field">名稱 <input id="macro-name" maxlength="80" autocomplete="off"></label>
+      </div>
+      <div class="dialog-actions">
+        <button class="btn" id="macro-remove" type="button">刪除</button>
+        <button class="btn" id="macro-save" type="button">以名稱儲存</button>
+        <button class="btn" data-dialog-cancel type="button">關閉</button>
+        <button class="btn primary" id="macro-play" type="submit">重播</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog class="editor-dialog" id="rename-dialog" aria-labelledby="rename-dialog-title">
+    <form method="dialog">
+      <h2 id="rename-dialog-title">重新命名</h2>
+      <label class="field">新文件名稱 <input id="rename-input" spellcheck="false" required autofocus></label>
+      <div class="dialog-actions">
+        <button class="btn" type="button" data-dialog-cancel>取消</button>
+        <button class="btn primary" type="submit">重新命名</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog class="task-diagram-dialog" id="task-diagram-dialog" aria-labelledby="task-diagram-heading">
+    <header class="task-diagram-bar">
+      <h2 id="task-diagram-heading">Mermaid 圖形畫布</h2>
+      <label class="field">圖塊<select id="task-diagram-block"></select></label>
+      <button type="button" class="btn" id="task-diagram-open">開啟圖塊</button>
+      <button type="button" class="btn primary" id="task-diagram-apply" disabled>寫回草稿</button>
+      <button type="button" class="btn" id="task-diagram-close">關閉</button>
+    </header>
+    <p id="task-diagram-status" role="status" aria-live="polite"></p>
+    <div id="task-diagram-frame"></div>
+  </dialog>
+</body>
+</html>

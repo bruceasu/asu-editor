@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "id": "sort",
+  "platforms": {
+    "windows-amd64": {"executable": "windows-amd64/sort.exe"},
+    "linux-amd64": {"executable": "linux-amd64/sort"},
+    "linux-arm64": {"executable": "linux-arm64/sort"}
+  }
+}
