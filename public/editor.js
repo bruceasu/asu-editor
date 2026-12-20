@@ -2,6 +2,9 @@
   const {t} = window.asuI18n;
   const byId = id => document.getElementById(id);
   const root = byId('markdown'), modes = byId('editor-modes');
+  const modeButtons = [...modes.querySelectorAll('[data-mode]')];
+  const editMode = modeButtons.find(button => button.dataset.mode === 'editOnly');
+  const previewMode = modeButtons.find(button => button.dataset.mode === 'previewOnly');
   const file = byId('document-file');
   const status = byId('editor-status'), open = byId('open-document');
   const save = byId('save-document'), fresh = byId('new-document');
@@ -239,7 +242,7 @@
     if (!button.isConnected) return;
     const index = Number(button.dataset.headingIndex);
     const {line} = headings[index];
-    const mode = modes.querySelector('[aria-pressed=true]').dataset.mode;
+    const mode = modeButtons.find(button => button.getAttribute('aria-pressed') === 'true').dataset.mode;
     if (narrow.matches) setOutlineOpen(false);
     if (activeLanguage !== 'markdown' || mode !== 'previewOnly') {
       const view = editor.getCodeMirror();
@@ -634,9 +637,9 @@
       });
     }
     if (startEditing) {
-      if (language === 'markdown') modes.querySelector('[data-mode=editOnly]').click();
+      if (language === 'markdown') editMode.click();
       view.focus();
-    } else if (transferFocus && (language !== 'markdown' || modes.querySelector('[data-mode=previewOnly]').getAttribute('aria-pressed') !== 'true')) view.focus();
+    } else if (transferFocus && (language !== 'markdown' || previewMode.getAttribute('aria-pressed') !== 'true')) view.focus();
     if (line > 0) {
       const position = view.state.doc.line(Math.min(line, view.state.doc.lines)).from;
       view.dispatch({selection:{anchor:position}, scrollIntoView:true});
@@ -913,8 +916,8 @@
   }
 
   function ensureEditing() {
-    if (activeLanguage === 'markdown' && modes.querySelector('[data-mode=previewOnly]').getAttribute('aria-pressed') === 'true') {
-      modes.querySelector('[data-mode=editOnly]').click();
+    if (activeLanguage === 'markdown' && previewMode.getAttribute('aria-pressed') === 'true') {
+      editMode.click();
     }
     const view = editor.getCodeMirror();
     view.focus();
@@ -1278,8 +1281,7 @@
     const diagram = templates[event.target.value];
     event.target.value = '';
     if (!diagram) return;
-    if (modes.querySelector('[data-mode=previewOnly]').getAttribute('aria-pressed') === 'true')
-      modes.querySelector('[data-mode=editOnly]').click();
+    if (previewMode.getAttribute('aria-pressed') === 'true') editMode.click();
     const view = editor.getCodeMirror();
     const end = view.state.selection.main.to;
     const fence = String.fromCharCode(96).repeat(3);
@@ -1309,8 +1311,8 @@
 
   function searchDocument(text) {
     if (activeLanguage !== 'markdown') { sourceEditor.search(text); return; }
-    if (modes.querySelector('[data-mode=previewOnly]').getAttribute('aria-pressed') === 'true') {
-      modes.querySelector('[data-mode=editOnly]').click();
+    if (previewMode.getAttribute('aria-pressed') === 'true') {
+      editMode.click();
     }
     const selector = '.cherry-searcher__search-row .cherry-searcher__input';
     if (!root.querySelector(selector)?.getClientRects().length) {

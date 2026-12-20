@@ -462,6 +462,7 @@
 "自動揀選" = "Automatic"
 "終端機設定檔已儲存。" = "Terminal profile saved."
 "參數必須係 JSON 字串陣列。" = "Arguments must be a JSON array of strings."
+"更多編輯工具" = "More editing tools"
 
 [source]
 
