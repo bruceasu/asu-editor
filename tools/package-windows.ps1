@@ -3,7 +3,9 @@ param(
     [string] $OpenCCArchive,
     [switch] $IncludeLocalTools,
     [ValidatePattern('^[A-Za-z0-9][A-Za-z0-9.+-]*$')]
-    [string] $Version
+    [string] $Version,
+    [switch] $Minimal,
+    [string] $MermaidToolsSource = $env:ASU_MERMAID_TOOLS_SOURCE
 )
 
 $ErrorActionPreference = 'Stop'
@@ -74,7 +76,7 @@ foreach ($asuVariable in 'GOOS', 'GOARCH', 'CGO_ENABLED') {
 try {
     Install-OpenCC
     $asuPluginIds = @('opencc')
-    if ($IncludeLocalTools) { $asuPluginIds += 'sort', 'diff', 'ctags' }
+    if (-not $Minimal -or $IncludeLocalTools) { $asuPluginIds += 'sort', 'diff', 'ctags' }
     $asuPackagePlugins = Join-Path $asuStage 'plugins'
     [void][IO.Directory]::CreateDirectory($asuPackagePlugins)
     foreach ($asuID in $asuPluginIds) {
@@ -94,6 +96,31 @@ try {
         [void][IO.Directory]::CreateDirectory($asuPluginOutput)
         Copy-Item -LiteralPath $asuManifest -Destination $asuPluginOutput
         Copy-Item -LiteralPath (Join-Path $asuPlugin 'windows-amd64') -Destination $asuPluginOutput -Recurse
+    }
+    foreach ($asuID in 'psql', 'mysql', 'sqlite3', 'redis-cli', 'mongosh', 'git') {
+        $asuPluginOutput = Join-Path $asuPackagePlugins $asuID
+        [void][IO.Directory]::CreateDirectory($asuPluginOutput)
+        Copy-Item -LiteralPath (Join-Path $asuPlugins "$asuID/plugin.json") -Destination $asuPluginOutput
+    }
+    if (-not $MermaidToolsSource) {
+        $MermaidToolsSource = Join-Path (Split-Path -Parent $asuRoot) 'mermaid-tools/go'
+    }
+    $asuExporter = Join-Path $asuPackagePlugins 'md2html'
+    [void][IO.Directory]::CreateDirectory($asuExporter)
+    Copy-Item -LiteralPath (Join-Path $asuPlugins 'md2html/plugin.json') -Destination $asuExporter
+    if (Test-Path -LiteralPath (Join-Path $MermaidToolsSource 'go.mod') -PathType Leaf) {
+        $asuExporterPlatform = Join-Path $asuExporter 'windows-amd64'
+        [void][IO.Directory]::CreateDirectory($asuExporterPlatform)
+        Push-Location -LiteralPath $MermaidToolsSource
+        try {
+            $env:GOOS = 'windows'
+            $env:GOARCH = 'amd64'
+            $env:CGO_ENABLED = '0'
+            go build -trimpath -ldflags '-s -w' -o (Join-Path $asuExporterPlatform 'md2html.exe') ./cmd/md2html
+            if ($LASTEXITCODE -ne 0) { throw "Markdown export plugin build failed with exit code $LASTEXITCODE" }
+        } finally { Pop-Location }
+    } else {
+        Write-Warning 'mermaid-tools/go source is unavailable. This ZIP uses an installed md2html for export.'
     }
     foreach ($asuFile in 'config.example.toml', 'COPYRIGHT.md', 'README.md') {
         Copy-Item -LiteralPath (Join-Path $asuRoot $asuFile) -Destination $asuStage
@@ -120,6 +147,8 @@ try {
     try {
         go build -tags compressed -trimpath -ldflags $asuLinkFlags -o (Join-Path $asuStage 'asu-editor.exe') ./cmd/asu-editor
         if ($LASTEXITCODE -ne 0) { throw "Go build failed with exit code $LASTEXITCODE" }
+        go build -trimpath -ldflags '-s -w' -o (Join-Path $asuPackagePlugins 'asu-plugin-tool.exe') ./cmd/asu-plugin-tool
+        if ($LASTEXITCODE -ne 0) { throw "Plugin worker build failed with exit code $LASTEXITCODE" }
     } finally { Pop-Location }
 
     if ((Split-Path -Parent $asuWork) -ne $asuParent -or (Split-Path -Parent $asuDestination) -ne $asuParent) {

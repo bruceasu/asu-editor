@@ -5,8 +5,8 @@
   const maxSteps = 500;
   const maxDocumentLength = 16 * 1024 * 1024;
 
-  function mountMacros({getView, getDocument, ensureEditing, showDialog, confirm, openCC, sortLines, textPlugins = []}) {
-    const tools = [...window.asuTextTools.createTools(openCC, sortLines), ...textPlugins];
+  function mountMacros({getView, getDocument, ensureEditing, showDialog, confirm, textPlugins = []}) {
+    const tools = [...window.asuTextTools.createTools(), ...textPlugins];
     const toolMap = new Map(tools.map(tool => [tool.id, tool]));
     const toolDialog = byId('text-tools-dialog'), action = byId('text-tool-action');
     const option = byId('text-tool-parameter'), value = byId('text-tool-value'), choice = byId('text-tool-choice');

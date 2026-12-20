@@ -9,8 +9,9 @@ import (
 	"sync"
 )
 
-const editorCSP = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; " +
-	"font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+const editorCSP = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: http: https:; " +
+	"font-src 'self' data:; connect-src 'self'; frame-src 'self' http://*.asu-preview.localhost:*; " +
+	"object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
 
 var contentTypes = map[string]string{
 	".html":  "text/html; charset=utf-8",

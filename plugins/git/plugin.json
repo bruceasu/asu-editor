@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "id": "git",
+  "protocol": "asu-plugin-v1",
+  "adapter": true,
+  "commands": [
+    {
+      "id": "head",
+      "label": "Git HEAD 版本",
+      "workflow": "context",
+      "input": "document",
+      "result": "document",
+      "documentPath": true,
+      "binding": "git-head"
+    }
+  ]
+}

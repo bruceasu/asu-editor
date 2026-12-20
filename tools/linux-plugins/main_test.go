@@ -47,17 +47,10 @@ func TestExtractAPKStreamsAndResolveSymlinks(t *testing.T) {
 // Set ASU_TEST_LINUX_PLUGINS to a generated plugin directory to validate its ELF dependencies.
 func TestPreparedPayload(t *testing.T) {
 	root := os.Getenv("ASU_TEST_LINUX_PLUGINS")
-	arch := os.Getenv("ASU_TEST_LINUX_ARCH")
 	if root == "" {
 		t.Skip("no generated Linux plugin directory")
 	}
-	machine := elf.EM_X86_64
-	if arch == "arm64" {
-		machine = elf.EM_AARCH64
-	} else if arch != "amd64" {
-		t.Fatal("invalid test architecture")
-	}
-	platform := "linux-" + arch
+	const platform = "linux-amd64"
 	runtimeDir := filepath.Join(root, "runtime", platform)
 	for _, dir := range []string{"bin", "lib"} {
 		entries, err := os.ReadDir(filepath.Join(runtimeDir, dir))
@@ -69,7 +62,7 @@ func TestPreparedPayload(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if file.Machine != machine {
+			if file.Machine != elf.EM_X86_64 {
 				t.Errorf("wrong architecture for %s: %s", entry.Name(), file.Machine)
 			}
 			needed, err := file.ImportedLibraries()

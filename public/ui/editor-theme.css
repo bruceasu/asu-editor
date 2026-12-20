@@ -148,6 +148,70 @@
 }
 .task-rich-editor .task-editor-modes { margin-inline-start: 6px; align-self: center; }
 
+.task-rich-editor .toolbar-with-overflow { flex-wrap: nowrap; min-inline-size: 0; max-inline-size: 100%; }
+.task-rich-editor .toolbar-with-overflow > :is(.toolbar-left, .toolbar-right) {
+  flex: none;
+  flex-wrap: nowrap;
+}
+.toolbar-with-overflow .task-editor-modes { flex-wrap: nowrap; }
+.toolbar-with-overflow[data-overflow-open] { overflow: visible; }
+.toolbar-overflow-toggle::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+}
+.toolbar-overflow-toggle[aria-expanded="true"] { background: var(--nav2); color: var(--text); }
+.toolbar-overflow-panel {
+  position: absolute;
+  inset-block-start: calc(100% + 3px);
+  inset-inline-end: 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: min(14rem, calc(100% - 8px));
+  max-height: min(22rem, var(--toolbar-overflow-height, 55dvh));
+  overflow: auto;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--theme-radius, 5px);
+  background: var(--panel);
+  box-shadow: 0 6px 18px #0004;
+}
+.toolbar-overflow-label { display: none; }
+.toolbar-overflow-panel > * {
+  flex: none;
+  box-sizing: border-box;
+  inline-size: 100%;
+  max-inline-size: 100%;
+}
+.toolbar-overflow-panel > .toolbar-overflow-submenu {
+  position: static !important;
+  width: 100%;
+  margin: 0;
+  box-shadow: none;
+}
+.task-rich-editor .toolbar-overflow-panel > :is(.task-toolbar-icon, .cherry-toolbar-button) {
+  display: flex;
+  justify-content: flex-start;
+  gap: 8px;
+  height: 34px;
+  min-height: 34px;
+  padding: 4px 8px;
+  border-radius: 4px;
+  text-align: start;
+}
+.toolbar-overflow-panel .toolbar-overflow-label {
+  display: inline;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 13px;
+}
+
 .task-archyne-renderer { position: fixed; inset: 0 auto auto -2000px; width: 1100px; height: 720px; border: 0; pointer-events: none; }
 .task-archyne-preview { display: block; max-width: 100%; height: auto; margin: 12px auto; border-radius: 5px; }
 .task-archyne-status { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 8px 0; color: var(--muted); }

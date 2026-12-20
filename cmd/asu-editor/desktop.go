@@ -15,20 +15,6 @@ type chromiumBrowser struct {
 	name, path, profile string
 }
 
-func preferredDesktop(attempts ...func() (bool, error)) (bool, error) {
-	var failures []error
-	for _, attempt := range attempts {
-		shown, err := attempt()
-		if shown {
-			return true, nil
-		}
-		if err != nil {
-			failures = append(failures, err)
-		}
-	}
-	return false, errors.Join(failures...)
-}
-
 func desktopURL(address string) (*url.URL, error) {
 	parsed, err := url.Parse(address)
 	if err != nil || parsed.Scheme != "http" || parsed.Hostname() != "127.0.0.1" || parsed.User != nil ||

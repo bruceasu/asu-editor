@@ -1,3 +1,7 @@
+2026-12-21-d27ec702
+    Git commit: `d27ec702691f5119dcede47449cf998ccf4e3035` (`d27ec702`, 2026-12-21)
+    - 新增跨平台终端支持，提供平台专用 PTY 后端和可配置的终端配置。
+
 v1.0.0
     Git tag: `release/v1.0.0` (`2af91214`, 2026-12-21)
     Git commit: `2af912149a6ccffb4acfbdfa8c1641dfebfcd82b`

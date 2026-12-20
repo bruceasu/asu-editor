@@ -42,12 +42,7 @@ func (api *fileAPI) runTextPlugin(w http.ResponseWriter, r *http.Request) {
 		apiError(w, http.StatusBadRequest, err)
 		return
 	}
-	result, err := runTextPlugin(r.Context(), req)
-	if err != nil {
-		apiError(w, http.StatusUnprocessableEntity, err)
-		return
-	}
-	jsonResponse(w, http.StatusOK, result)
+	api.respondPluginCommand(w, r, req.ID, "legacy-text", req, "", false)
 }
 
 func runTextPlugin(ctx context.Context, req textPluginRequest) (textPluginReply, error) {

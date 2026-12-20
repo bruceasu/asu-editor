@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -37,6 +38,7 @@ type fileAPI struct {
 	workspacePath  string
 	userConfigPath string
 	terminal       terminalSessions
+	htmlPreviews   htmlPreviewSessions
 }
 
 type documentFile struct {
@@ -71,7 +73,10 @@ func NewHandler(host string, fallback http.Handler, takeLaunch func() string, qu
 	}
 	api := &fileAPI{host: host, key: key, fallback: fallback, workspacePath: workspacePath, takeLaunch: takeLaunch, quit: quit}
 	if home != "" {
-		api.userConfigPath = filepath.Join(home, ".config", "asu-edit", "config.toml")
+		api.userConfigPath = filepath.Join(filepath.Dir(workspacePath), "config.toml")
+		if err := api.migrateUserConfig(filepath.Join(home, ".config", "asu-edit", "config.toml")); err != nil {
+			log.Printf("Could not migrate the legacy ASU Editor configuration: %v", err)
+		}
 	}
 	return http.HandlerFunc(api.serve), err
 }
@@ -145,6 +150,9 @@ func apiError(w http.ResponseWriter, status int, err error) {
 }
 
 func (api *fileAPI) serve(w http.ResponseWriter, r *http.Request) {
+	if api.serveHTMLPreview(w, r) {
+		return
+	}
 	if !strings.HasPrefix(r.URL.Path, "/api/") {
 		api.fallback.ServeHTTP(w, r)
 		return
@@ -164,6 +172,7 @@ func (api *fileAPI) serve(w http.ResponseWriter, r *http.Request) {
 		native = native && len(api.key) > 0
 		jsonResponse(w, http.StatusOK, map[string]bool{
 			"native": native, "elevated": native && elevated, "launch": api.takeLaunch != nil && len(api.key) > 0,
+			"markdownExport": markdownExportAvailable(), "docxExport": pandocAvailable(),
 		})
 		return
 	}
@@ -181,12 +190,20 @@ func (api *fileAPI) serve(w http.ResponseWriter, r *http.Request) {
 		api.listTextPlugins(w)
 		return
 	}
+	if r.Method == http.MethodGet && r.URL.Path == "/api/plugin-commands" {
+		jsonResponse(w, http.StatusOK, commandRegistry.Commands())
+		return
+	}
 	if r.URL.Path == "/api/terminal/profiles" && (r.Method == http.MethodGet || r.Method == http.MethodPost) {
 		api.serveTerminalProfiles(w, r)
 		return
 	}
 	if r.URL.Path == "/api/shortcuts" && (r.Method == http.MethodGet || r.Method == http.MethodPost) {
 		api.serveShortcuts(w, r)
+		return
+	}
+	if r.URL.Path == "/api/database" {
+		api.serveDatabase(w, r)
 		return
 	}
 	if r.Method == http.MethodGet && r.URL.Path == "/api/ai-write" {
@@ -196,6 +213,14 @@ func (api *fileAPI) serve(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		w.Header().Set("Allow", "POST")
 		w.WriteHeader(http.StatusMethodNotAllowed)
+		return
+	}
+	if r.URL.Path == "/api/html-preview" {
+		api.createHTMLPreview(w, r)
+		return
+	}
+	if r.URL.Path == "/api/markdown-export" {
+		api.exportMarkdown(w, r)
 		return
 	}
 	if r.URL.Path == "/api/launch" {
@@ -216,15 +241,19 @@ func (api *fileAPI) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.URL.Path == "/api/opencc" {
-		serveOpenCC(w, r)
+		api.serveOpenCC(w, r)
 		return
 	}
 	if r.URL.Path == "/api/text-tools" {
-		serveNativeTextTool(w, r)
+		api.serveNativeTextTool(w, r)
 		return
 	}
 	if r.URL.Path == "/api/plugins/run" {
 		api.runTextPlugin(w, r)
+		return
+	}
+	if r.URL.Path == "/api/plugin-commands/run" {
+		api.servePluginCommand(w, r)
 		return
 	}
 	if r.URL.Path == "/api/terminal/sessions" {

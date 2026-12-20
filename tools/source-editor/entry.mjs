@@ -4,16 +4,20 @@ import {redo, undo} from '@codemirror/commands';
 import {HighlightStyle, syntaxHighlighting} from '@codemirror/language';
 import {openSearchPanel, SearchQuery, setSearchQuery} from '@codemirror/search';
 import {tags} from '@lezer/highlight';
+import {MergeView} from '@codemirror/merge';
 import {cpp} from '@codemirror/lang-cpp';
 import {java} from '@codemirror/lang-java';
-import {javascript} from '@codemirror/lang-javascript';
+import {javascript, javascriptLanguage} from '@codemirror/lang-javascript';
 import {python} from '@codemirror/lang-python';
 import {sql} from '@codemirror/lang-sql';
 
+// Parse JSON as an expression so the MongoDB DSL's leading // comments are highlighted too.
+const json = javascriptLanguage.configure({top:'SingleExpression'}, 'json');
 const languages = new Map([
   ['cpp', cpp], ['java', java], ['javascript', javascript],
   ['typescript', () => javascript({typescript:true})], ['jsx', () => javascript({jsx:true})],
   ['tsx', () => javascript({typescript:true, jsx:true})], ['python', python], ['sql', sql],
+  ['json', () => json],
 ]);
 const theme = EditorView.theme({
   '&': {height:'100%', color:'var(--text)', backgroundColor:'var(--bg)'},
@@ -52,4 +56,41 @@ export function mount(parent, changed, {phrases, contentLabel}) {
     openSearchPanel(view);
     if (text) view.dispatch({effects:setSearchQuery.of(new SearchQuery({search:text}))});
   }};
+}
+
+export function mountDiff(parent, {baseline, current, language, baselineLabel, currentLabel, applyLabel, apply}) {
+  const readonly = [EditorState.readOnly.of(true), EditorView.editable.of(false)];
+  const extensions = label => [
+    basicSetup, theme, highlighting, languages.get(language)?.() || [], readonly, EditorView.lineWrapping,
+    EditorView.contentAttributes.of({'aria-label':label}),
+  ];
+  return new MergeView({
+    parent,
+    a:{doc:baseline, extensions:extensions(baselineLabel)},
+    b:{doc:current, extensions:[
+      ...extensions(currentLabel),
+      EditorView.updateListener.of(update => {
+        if (!update.docChanged) return;
+        const changes = [];
+        update.changes.iterChanges((from, to, _start, _end, insert) => {
+          changes.push({from, to, insert:insert.toString()});
+        });
+        apply(update.startState.doc.toString(), changes, update.state.doc.toString());
+      }),
+    ]},
+    revertControls:'a-to-b',
+    renderRevertControl() {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'diff-apply';
+      button.title = applyLabel;
+      button.setAttribute('aria-label', applyLabel);
+      button.textContent = '→';
+      // CodeMirror handles mouse presses. Route keyboard activation through the same control.
+      button.addEventListener('click', event => {
+        if (event.detail === 0) button.dispatchEvent(new MouseEvent('mousedown', {bubbles:true, cancelable:true}));
+      });
+      return button;
+    },
+  });
 }

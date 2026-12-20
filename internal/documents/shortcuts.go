@@ -33,7 +33,7 @@ func (api *fileAPI) serveShortcuts(w http.ResponseWriter, r *http.Request) {
 	}
 	var settings shortcutSettings
 	if err := toml.Unmarshal(raw, &settings); err != nil {
-		apiError(w, http.StatusUnprocessableEntity, errors.New("invalid ~/.config/asu-edit/config.toml shortcut configuration"))
+		apiError(w, http.StatusUnprocessableEntity, errors.New("invalid ~/.config/asu-editor/config.toml shortcut configuration"))
 		return
 	}
 	if settings.Shortcuts == nil {

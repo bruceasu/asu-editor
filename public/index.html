@@ -21,6 +21,7 @@
   <script src="/editor-display.js" defer></script>
   <script src="/draft-cache.js" defer></script>
   <script src="/text-tools.js" defer></script>
+  <script src="/database.js" defer></script>
   <script src="/ai-translation.js" defer></script>
   <script src="/ai-writing.js" defer></script>
   <script src="/macros.js" defer></script>
@@ -35,7 +36,7 @@
     <nav class="app-menu-bar" id="app-menu-bar" aria-label="主選單" inert>
       <details class="app-menu" name="editor-menu" id="document-menu">
         <summary>文件</summary>
-        <div class="app-menu-panel">
+        <div class="app-menu-panel" data-plugin-menu="file">
           <button id="new-document" type="button" disabled aria-keyshortcuts="Control+N"><span>新增</span><kbd>Ctrl+N</kbd></button>
           <button id="open-document" type="button" disabled aria-keyshortcuts="Control+O"><span>開啟…</span><kbd>Ctrl+O</kbd></button>
           <button id="quick-open" type="button" aria-haspopup="dialog" aria-controls="command-palette" aria-keyshortcuts="Control+E"><span>快速開啟…</span><kbd>Ctrl+E</kbd></button>
@@ -69,13 +70,13 @@
       </details>
       <details class="app-menu" name="editor-menu">
         <summary>檢視</summary>
-        <div class="app-menu-panel view-menu-panel">
+        <div class="app-menu-panel view-menu-panel" data-plugin-menu="view">
           <button class="menu-toggle" id="toggle-outline" type="button" aria-controls="editor-outline" aria-pressed="false"><span>標題大綱</span><kbd></kbd></button>
-          <button id="scan-source-outline" type="button" disabled>掃描程式碼符號</button>
           <hr>
           <button type="button" data-menu-mode="editOnly" aria-pressed="true">編輯模式</button>
           <button type="button" data-menu-mode="previewOnly" aria-pressed="false">預覽模式</button>
           <button type="button" data-menu-mode="edit&amp;preview" aria-pressed="false">雙欄模式</button>
+          <button class="menu-toggle" id="toggle-html-preview" type="button" aria-pressed="false" hidden>HTML 預覽</button>
           <button class="menu-toggle" id="toggle-line-numbers" type="button" aria-controls="markdown" aria-pressed="true">顯示行號</button>
           <button type="button" data-toolbar-right-action="fullScreen">禪模式</button>
           <button id="toggle-terminal" type="button" aria-expanded="false" aria-controls="terminal-panel" aria-keyshortcuts="Control+J"><span>終端機</span><kbd>Ctrl+J</kbd></button>
@@ -114,11 +115,12 @@
       </details>
       <details class="app-menu" name="editor-menu">
         <summary>工具</summary>
-        <div class="app-menu-panel">
+        <div class="app-menu-panel" data-plugin-menu="tools">
           <button id="open-text-tools" type="button" aria-haspopup="dialog">文字工具…</button>
+          <button id="open-database" type="button" aria-haspopup="dialog" aria-controls="database-dialog">資料庫…</button>
+          <button id="run-database-document" type="button"><span>執行文件查詢</span><kbd>Ctrl+Enter</kbd></button>
           <button id="open-ai-translation" type="button" aria-haspopup="dialog">AI 翻譯…</button>
           <button id="open-ai-writing" type="button" aria-controls="ai-writing-panel" aria-pressed="false">AI 寫作</button>
-          <button id="open-diff" type="button" aria-haspopup="dialog">比較文件…</button>
           <hr>
           <button id="macro-record" type="button">開始錄製 Macro</button>
           <button id="macro-stop" type="button" disabled>停止錄製</button>
@@ -487,6 +489,46 @@
       </div>
     </form>
   </dialog>
+  <dialog class="editor-dialog database-dialog" id="database-dialog" aria-labelledby="database-title">
+    <header class="database-header">
+      <h2 id="database-title">資料庫</h2>
+      <button class="btn" id="database-close" type="button">關閉</button>
+    </header>
+    <div class="database-config">
+      <div class="database-fields">
+        <label id="database-profile-field" class="field" hidden>連線設定 <select id="database-profile"></select></label>
+        <label class="field">資料庫類型
+          <select id="database-kind"></select>
+        </label>
+        <label class="field database-address" id="database-address-field"><span id="database-address-label">連線網址</span>
+          <input id="database-address" type="password" autocomplete="off" spellcheck="false" required>
+        </label>
+        <button class="btn" id="database-browse" type="button">揀檔案…</button>
+        <label class="field" id="database-name-field" hidden>資料庫名稱 <input id="database-name" type="text" autocomplete="off" spellcheck="false"></label>
+      </div>
+      <div class="database-fields">
+        <label class="field">輸出格式
+          <select id="database-output-format">
+            <option value="html">HTML</option>
+            <option value="csv">CSV</option>
+            <option value="text">Text</option>
+            <option value="json">JSON</option>
+          </select>
+        </label>
+        <label class="field database-address">輸出檔案 <input id="database-output-file" type="text" autocomplete="off" spellcheck="false" placeholder="reports/result.html"></label>
+        <label class="field">查詢範例 <select id="database-example"></select></label>
+        <label id="database-affected-field"><input id="database-affected" type="checkbox"> 顯示 SQL 影響列數</label>
+      </div>
+      <label class="field">DSL 範本
+        <textarea id="database-template" rows="9" spellcheck="false" readonly></textarea>
+      </label>
+      <div class="database-actions">
+        <button class="btn primary" id="database-new-query" type="button">開啟查詢範本</button>
+        <button class="btn" id="database-copy-template" type="button">複製範本</button>
+        <span id="database-status" role="status" aria-live="polite"></span>
+      </div>
+    </div>
+  </dialog>
   <dialog class="editor-dialog" id="text-tools-dialog" aria-labelledby="text-tools-title">
     <form method="dialog">
       <h2 id="text-tools-title">文字工具</h2>
@@ -546,8 +588,18 @@
     <form method="dialog">
       <h2 id="diff-title">比較文件</h2>
       <p id="diff-current"></p>
-      <label class="field">比較基準 <select id="diff-baseline" autofocus></select></label>
+      <div class="diff-options">
+        <label class="field">比較基準 <select id="diff-baseline" autofocus></select></label>
+        <label class="field">比較方式 <select id="diff-mode">
+          <option value="split">左右並排</option>
+          <option value="unified">統一差異</option>
+        </select></label>
+      </div>
       <p id="diff-status" role="status"></p>
+      <div id="diff-split" hidden>
+        <div class="diff-headings"><strong id="diff-left-label"></strong><strong id="diff-right-label"></strong></div>
+        <div id="diff-merge"></div>
+      </div>
       <pre id="diff-result" aria-label="文件差異" hidden></pre>
       <div class="dialog-actions">
         <button class="btn" id="diff-close" type="button">關閉</button>

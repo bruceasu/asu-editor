@@ -61,7 +61,7 @@ func readTerminalConfig(path string) ([]byte, terminalProfileConfig, error) {
 		return nil, config.Terminal, err
 	}
 	if len(raw) > limit || toml.Unmarshal(raw, &config) != nil {
-		return nil, config.Terminal, errors.New("invalid terminal configuration in ~/.config/asu-edit/config.toml")
+		return nil, config.Terminal, errors.New("invalid terminal configuration in ~/.config/asu-editor/config.toml")
 	}
 	return raw, config.Terminal, nil
 }

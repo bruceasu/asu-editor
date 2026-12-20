@@ -96,7 +96,7 @@
     return point > 0 && point <= 0x10ffff && (point < 0xd800 || point > 0xdfff) ? String.fromCodePoint(point) : match;
   }
 
-  function createTools(openCC, sortLines) {
+  function createTools() {
     return [
       {id:'url-encode', label:t('網址百分號編碼'), keywords:'url encode uri 字符转义', transform: text => encodeURIComponent(text)},
       {id:'url-decode', label:t('網址百分號解碼'), keywords:'url decode uri 字符解码', transform: text => decodeURIComponent(text)},
@@ -112,12 +112,10 @@
       {id:'money', label:t('金額千位分隔'), keywords:'money currency number commas 金额', transform: text => text.replace(/(^|[^\w.,])([+-]?)(\d{4,})(\.\d+)?(?![\w.,])/g,
         (_, prefix, sign, whole, fraction) => prefix + sign + whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + (fraction || ''))},
       {id:'align', label:t('按分隔符對齊'), keywords:'align separator 对齐', option:{label:t('分隔符'), value:'='}, transform: (text, separator, tabSize) => align(text, separator, tabSize)},
-      {id:'sort', label:t('按行排序'), keywords:'sort ascending descending 排序 去重', option:{label:t('排序方式'), choices:{ascending:t('升序'), descending:t('降序'), unique:t('升序及移除重複行'), numeric:t('按數值排序')}}, transform:sortLines},
       {id:'json', label:t('格式化 JSON'), keywords:'json format beautify 排版', transform: (text, _, tabSize) => formatJSON(text, tabSize)},
       {id:'xml', label:t('格式化 XML'), keywords:'xml format beautify 排版', transform: (text, _, tabSize) => formatXML(text, tabSize)},
       {id:'sql', label:t('格式化 SQL'), keywords:'sql format beautify 排版 dialect', option:{label:t('SQL 方言'), choices:{sql:t('通用 SQL'), mysql:'MySQL', postgresql:'PostgreSQL', sqlite:'SQLite', tsql:'SQL Server'}},
         transform: async (text, language, tabSize) => (await loadSQL()).format(text, {language, tabWidth:tabSize})},
-      {id:'opencc', label:t('簡繁轉換（OpenCC）'), keywords:'opencc traditional simplified 简繁转换', option:{label:t('轉換方式'), choices:{s2t:t('簡體 → 繁體'), t2s:t('繁體 → 簡體'), s2hk:t('簡體 → 香港繁體'), s2tw:t('簡體 → 臺灣正體'), s2twp:t('簡體 → 臺灣正體及慣用詞')}}, transform:openCC},
     ];
   }
 

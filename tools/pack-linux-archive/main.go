@@ -104,7 +104,7 @@ func pack(source, output string) error {
 }
 
 func executable(name string) bool {
-	if name == "asu-editor" {
+	if name == "asu-editor" || name == "plugins/asu-plugin-tool" {
 		return true
 	}
 	parts := strings.Split(name, "/")

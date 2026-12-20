@@ -153,6 +153,7 @@
   const jobs = new WeakMap();
   const pending = [];
   const loadingPreview = t('正在載入 Archyne 預覽…');
+  const canvasLayout = /^\s*%%\s*graph:(?:positions|waypoints)\s+\{/m;
   let rendering = false;
   let previewFrame, previewIdleTimer;
 
@@ -209,7 +210,12 @@
         } else if (data?.type === 'loaded' && phase === 'loading') {
           phase = 'exporting';
           embedded.contentWindow.postMessage({
-            type:'export', options:{format:'svg', source:'canvas', background:'light'}
+            type:'export', options:{
+              format:'svg',
+              source:canvasLayout.test(code) ? 'canvas' : 'mermaid',
+              theme:'default',
+              background:'light',
+            },
           }, '*');
         } else if (data?.type === 'exported' && phase === 'exporting') {
           const url = data.dataUrl;
@@ -314,7 +320,8 @@
         observed.clear();
       };
     },
-    open(markdown, write, {code, cursor} = {}) {
+    open(markdown, write, {code, cursor, newBlock = false} = {}) {
+      if (dialog.open) return;
       const {blocks, incomplete} = diagrams(markdown);
       draft = {markdown, write, blocks};
       picker.replaceChildren(...blocks.map(({code}, index) =>
@@ -325,6 +332,13 @@
       status.textContent = incomplete ? t('草稿中有未闭合的代码围栏。补全后才能新建图块。')
         : t('选择一个 Mermaid 图块。');
       dialog.showModal();
+      if (newBlock) {
+        if (write && !incomplete) {
+          picker.value = String(blocks.length);
+          open.click();
+        }
+        return;
+      }
       const candidates = blocks.flatMap((block, index) => !code || block.code.trim() === code ? [index] : []);
       const current = candidates.find(index => blocks[index].from <= cursor && cursor <= blocks[index].to) ?? candidates[0];
       if (current !== undefined) picker.value = String(current);
