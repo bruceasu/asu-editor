@@ -95,6 +95,11 @@ try {
         Copy-Item -LiteralPath $asuManifest -Destination $asuPluginOutput
         Copy-Item -LiteralPath (Join-Path $asuPlugin 'windows-amd64') -Destination $asuPluginOutput -Recurse
     }
+    foreach ($asuID in 'psql', 'mysql', 'sqlite3', 'redis-cli', 'mongosh') {
+        $asuPluginOutput = Join-Path $asuPackagePlugins $asuID
+        [void][IO.Directory]::CreateDirectory($asuPluginOutput)
+        Copy-Item -LiteralPath (Join-Path $asuPlugins "$asuID/plugin.json") -Destination $asuPluginOutput
+    }
     foreach ($asuFile in 'config.example.toml', 'COPYRIGHT.md', 'README.md') {
         Copy-Item -LiteralPath (Join-Path $asuRoot $asuFile) -Destination $asuStage
     }

@@ -40,6 +40,10 @@ mkdir -- "$package"
 cd -- "$root"
 GOOS= GOARCH= CGO_ENABLED= go run ./tools/pack-assets "$package/languages"
 GOOS= GOARCH= CGO_ENABLED= go run ./tools/linux-plugins "$arch" "$package/plugins"
+for client in psql mysql sqlite3 redis-cli mongosh; do
+    mkdir -p -- "$package/plugins/$client"
+    cp -- "plugins/$client/plugin.json" "$package/plugins/$client/"
+done
 GOOS=linux GOARCH="$arch" CGO_ENABLED=0 go build -tags compressed -trimpath -ldflags "$flags" -o "$package/asu-editor" ./cmd/asu-editor
 chmod 755 "$package/asu-editor"
 cp -R -- config.example.toml COPYRIGHT.md README.md docs licenses "$package/"

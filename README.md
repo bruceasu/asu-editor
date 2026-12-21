@@ -19,15 +19,15 @@
 - **Linux x64**：解壓 `asu-editor-linux-amd64.tar.gz`，喺終端執行 `./asu-editor`。
 - **Linux ARM64**：解壓 `asu-editor-linux-arm64.tar.gz`，喺終端執行 `./asu-editor`。
 
-Windows 會先嘗試以 Chrome、Chromium、Edge 或 Brave 開啟 App 視窗，然後嘗試 WebView2 Evergreen，最後使用系統預設瀏覽器。Linux 桌面會先嘗試 Chromium 系列 App 視窗，失敗時用 `xdg-open` 開啟預設瀏覽器。可用 `--browser` 直接開預設瀏覽器，或者用 `--no-browser` 只啟動伺服器。亦可以手動開啟終端顯示嘅網址，預設係 `http://127.0.0.1:4173`。
+Windows 同 Linux 會先嘗試用 Chrome、Chromium、Edge 或 Brave 開啟 App 視窗，之後用系統預設瀏覽器。可用 `--browser` 直接開預設瀏覽器，或者用 `--no-browser` 只啟動伺服器。亦可以手動開啟終端顯示嘅網址，預設係 `http://127.0.0.1:4173`。
 
-各個瀏覽器和 WebView2 使用獨立的瀏覽器資料，切換桌面視窗引擎時，先前保存在瀏覽器內的分頁和介面設定不會自動轉移。
+各瀏覽器用各自嘅設定檔保存分頁同介面設定。
 
 Windows 發行版以視窗程式建置，啟動時不會顯示命令列視窗，也不會在終端顯示伺服器網址或診斷訊息。需要終端輸出時，可以使用下方的 `go run` 或一般 `go build` 建置。
 
 伺服器只監聽本機，支援 Archyne 畫布所需嘅 CORS。可以用 `ASU_EDITOR_PORT` 改端口，或者設為 `0` 由系統揀可用端口。按 Ctrl+C 停止伺服器。
 
-再次啟動時，預設會重用相同端口嘅 ASU Editor，並嘗試喚醒 Windows 嘅 WebView2 或 Chromium App 視窗。傳入文件會開啟文件分頁，傳入目錄會開啟對應嘅工作區。相對路徑以執行指令時所在嘅目錄為準。
+再次啟動時，預設會重用相同端口嘅 ASU Editor，並嘗試喚醒 Windows 嘅 Chromium App 視窗。傳入文件會開啟文件分頁，傳入目錄會開啟對應嘅工作區。相對路徑以執行指令時所在嘅目錄為準。
 
 ```powershell
 .\asu-editor.exe "D:\Notes\meeting.md" "D:\Projects\notes"

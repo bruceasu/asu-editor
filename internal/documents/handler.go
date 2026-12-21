@@ -37,6 +37,7 @@ type fileAPI struct {
 	workspacePath  string
 	userConfigPath string
 	terminal       terminalSessions
+	htmlPreviews   htmlPreviewSessions
 }
 
 type documentFile struct {
@@ -145,6 +146,9 @@ func apiError(w http.ResponseWriter, status int, err error) {
 }
 
 func (api *fileAPI) serve(w http.ResponseWriter, r *http.Request) {
+	if api.serveHTMLPreview(w, r) {
+		return
+	}
 	if !strings.HasPrefix(r.URL.Path, "/api/") {
 		api.fallback.ServeHTTP(w, r)
 		return
@@ -189,6 +193,10 @@ func (api *fileAPI) serve(w http.ResponseWriter, r *http.Request) {
 		api.serveShortcuts(w, r)
 		return
 	}
+	if r.URL.Path == "/api/database" {
+		api.serveDatabase(w, r)
+		return
+	}
 	if r.Method == http.MethodGet && r.URL.Path == "/api/ai-write" {
 		serveWritingBudget(w)
 		return
@@ -196,6 +204,10 @@ func (api *fileAPI) serve(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		w.Header().Set("Allow", "POST")
 		w.WriteHeader(http.StatusMethodNotAllowed)
+		return
+	}
+	if r.URL.Path == "/api/html-preview" {
+		api.createHTMLPreview(w, r)
 		return
 	}
 	if r.URL.Path == "/api/launch" {

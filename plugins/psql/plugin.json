@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "id": "psql",
+  "platforms": {
+    "windows-amd64": {"executable": "windows-amd64/psql.exe"},
+    "linux-amd64": {"executable": "linux-amd64/psql"},
+    "linux-arm64": {"executable": "linux-arm64/psql"}
+  }
+}

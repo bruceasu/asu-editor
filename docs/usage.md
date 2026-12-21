@@ -7,9 +7,9 @@
 | Windows x64 | 解壓 `asu-editor-windows-amd64.zip`，開啟 `asu-editor.exe`。 |
 | Linux x64／ARM64 | 解壓相應嘅 `.tar.gz`，喺終端執行 `./asu-editor`。 |
 
-Windows 會先以已安裝的 Chrome、Chromium、Edge 或 Brave 開啟 App 視窗，其次嘗試 WebView2 Evergreen，最後使用系統預設瀏覽器。Linux 桌面會先嘗試 Chromium 系列 App 視窗，然後使用系統瀏覽器。ASU Editor 使用系統已安裝嘅引擎。關閉獨立視窗會結束本次編輯器同伺服器。
+Windows 同 Linux 會先嘗試用已安裝嘅 Chrome、Chromium、Edge 或 Brave 開啟 App 視窗，之後用系統預設瀏覽器。關閉 Chromium App 視窗會結束本次編輯器同伺服器。
 
-不同瀏覽器和 WebView2 的分頁及介面設定互不共用，切換引擎後不會自動轉移。
+各瀏覽器用各自嘅設定檔保存分頁同介面設定。
 
 Windows 發行版不會開啟命令列視窗，亦不會在終端顯示網址或診斷訊息。需要終端輸出時，可使用 `go run` 或一般 `go build` 建置。
 
@@ -29,6 +29,69 @@ Windows 若要自行建置沒有命令列視窗的版本，請用 `go build -tri
 
 Linux 在 Chromium App 不可用時以 `xdg-open` 開瀏覽器，系統檔案視窗用 Zenity 或 KDialog，管理員儲存用 `pkexec`。缺少桌面選檔工具時，可以用瀏覽器選檔及下載。
 
+## 資料庫
+
+用「工具 → 資料庫…」設定連線同輸出格式，再複製 DSL 範本或者開成新查詢分頁。查詢喺編輯器執行。請為你用到嘅資料庫安裝相應客戶端。
+
+| 類型 | 外部插件 | 連線格式 | 執行內容 |
+| --- | --- | --- | --- |
+| SQLite | `sqlite3`（需支援 `-safe` 同 `-json`） | `sqlite:///D:/data/demo.sqlite` 或 `sqlite:///home/me/demo.sqlite` | SQLite SQL |
+| PostgreSQL | `psql`（需支援 `--csv`） | `postgresql://user@localhost:5432/mydb` | PostgreSQL SQL |
+| MySQL | `mysql` | `mysql://user@localhost:3306/mydb` | MySQL SQL |
+| Redis | `redis-cli`（需支援 `--json` 同 `-e`） | `redis://localhost:6379/0`，亦支援 `rediss://` | `SET asu:demo "Hello Redis"`、`GET asu:demo` 等命令 |
+| MongoDB | `mongosh` | `mongodb://localhost:27017/mydb`，亦支援 `mongodb+srv://` | Extended JSON 命令，例如 `{"find":"asu_demo","filter":{},"limit":100}` |
+
+連線網址入面嘅空格同保留字元要用百分號編碼，例如 SQLite 檔名嘅空格寫成 `%20`。面板同舊有連線設定亦支援 SQLite 原始路徑同 MySQL DSN。MongoDB 面板嘅資料庫名稱會覆蓋網址入面嘅名稱。
+
+### 由編輯器執行
+
+喺文件開頭寫註釋，之後撳 `Ctrl+Enter`（macOS 亦可用 `⌘Enter`），或者選「工具 → 執行文件查詢」。會執行註釋後面嘅內容。SQL 用 `--`、Redis 用 `#`、MongoDB 用 `//`。以下例子會開一個新 HTML 預覽分頁，顯示結果表格。
+
+```sql
+-- @connect sqlite:///D:/data/demo.sqlite
+-- @output html
+SELECT id, name FROM asu_demo ORDER BY id;
+```
+
+| 註釋 | 用途 |
+| --- | --- |
+| `@connect` 或 `@profile` | 填連線網址，或者填 TOML 連線 ID，二揀一。 |
+| `@database` | MongoDB 可用呢項覆蓋連線網址或設定檔入面嘅資料庫名稱。 |
+| `@output` | `html`、`csv`、`text` 或 `json`。預設 HTML，亦可由 `@file` 嘅副檔名推斷。HTML 結果會先顯示表格，可以切返原碼。 |
+| `@file` | 直接寫檔。相對路徑以已儲存嘅查詢文件所在資料夾計。未儲存嘅分頁用絕對路徑。 |
+| `@mode` | SQL 預設 `rows`。指定 `affected` 可回傳寫入影響列數。 |
+
+例如加 `-- @file reports/users.csv`，結果會直接寫入檔案。目的資料夾需要存在。如果 `users.csv` 已經存在，就另存為 `users_20261222101112.csv`。同一秒再撞名會加 `_2`、`_3`。含密碼嘅連線可用 `@profile` 引用，方便將查詢文件分享畀同事。
+
+### 設定外部插件
+
+面板嘅「查詢範例」提供新增、查詢、更新同刪除嘅範本。要睇 SQL 寫入影響列數，可以喺查詢頭加 `@mode affected`。Redis 每次執行一條命令，亦可輸入 `["SET","asu:demo","Hello Redis"]`。MongoDB 可以用 `find`、`insert`、`update`、`delete` 同 `aggregate` 等 Extended JSON 命令。
+
+每次執行都會開一個獨立客戶端程序。每次最多保留 1,000 列，同時受欄數、資料量同 30 秒執行時間限制。大量資料可以喺查詢加 `LIMIT` 或者縮窄條件。
+
+插件會先試 `~/.config/asu-edit/config.toml` 配置嘅執行檔，再試 `plugins/<客戶端>/plugin.json`，最後查 `PATH`。Windows 設定檔位於 `%USERPROFILE%\.config\asu-edit\config.toml`。用設定檔可以指定額外客戶端參數，例如 TLS 憑證路徑。常用連線亦可以存喺同一份設定檔，含密碼嘅完整網址可由環境變數讀取。
+
+```toml
+[database.connections.local]
+label = "Local SQLite"
+kind = "sqlite"
+address = "sqlite:///D:/data/demo.sqlite"
+
+[database.connections.team]
+label = "Team PostgreSQL"
+kind = "postgres"
+address_env = "ASU_TEAM_POSTGRES_URL"
+
+[database.clients.postgres]
+executable = 'C:\Program Files\PostgreSQL\17\bin\psql.exe'
+
+[database.clients.redis]
+executable = "/usr/bin/redis-cli"
+# args = ["--cacert", "/home/me/certs/redis-ca.pem"]
+```
+
+客戶端設定 ID 係 `sqlite`、`postgres`、`mysql`、`redis` 同 `mongo`。插件 manifest 嘅 ID 則用客戶端名，例如 `psql`。要將已有客戶端放入插件目錄，可以按現有插件格式填相對路徑。
+
 ## 文件同編碼
 
 1. 用「文件 → 開啟」選擇一份或多份檔案，或者用「新增」開空白分頁。
@@ -39,6 +102,10 @@ Linux 在 Chromium App 不可用時以 `xdg-open` 開瀏覽器，系統檔案視
 分頁同偏好會喺目前瀏覽器保留。未儲存草稿亦會寫到 `~/.config/asu-editor/cache/`，重啟時可從磁碟還原。暫存檔會用目前文件編碼，冇指定時用 UTF-8。指定編碼無法完整表示原文時，快取會用 UTF-8 保留內容。正式儲存或放棄草稿會清理相應快取，下載副本會保留草稿。工作區及最近文件記錄都跟本機使用者設定。
 
 Markdown 文件可用預覽同圖形畫布。開啟 `.c`、`.cpp`、`.h`、`.java`、`.py`、`.js`、`.ts`、`.sql` 等檔案會自動揀語法高亮，並喺首次使用時載入原始碼編輯器。`.txt` 同其他未有專用高亮嘅副檔名以純文字開啟。
+
+編輯 `.html` 或 `.htm` 時，用「檢視 → HTML 預覽」睇目前草稿嘅整頁效果，包括 CSS、圖片同表單控制項。已儲存嘅文件可以載入同一資料夾同子資料夾入面嘅樣式、圖片同字體。撳「重新載入」可更新外部資源，撳「顯示 HTML 原碼」可返去編輯。預覽入面可以填寫表單，JavaScript 同表單提交會由沙箱封鎖。
+
+Markdown 圖片可用 `http://`、`https://` 網址或 `data:image/…` 內嵌資料。瀏覽器會直接載入預覽入面嘅外部圖片。
 
 Markdown 工具列的「插入腳註」會在游標或選取文字後加入腳註參照，在文件末尾新增對應定義，並將游標移至定義供輸入內容。腳註定義之間需要空行；程式會避開文件內已有的數字標籤。
 
@@ -99,7 +166,7 @@ D:\notes\project.md:24
 - 用「檢視」切換編輯、預覽、雙欄或全螢幕。窄視窗一次顯示一個側欄。
 - Markdown 工具列橫向空間唔夠時，按向下箭頭可以直排睇到收起嘅工具。
 - 用「檢視 → 顯示行號」切換 Markdown 同原始碼編輯器左邊嘅行號。預設顯示，設定會喺目前瀏覽器保留。
-- 用 Mermaid 模板插入圖塊，或者開「圖形畫布」調整已有圖塊。畫布會載入游標所在嘅圖塊，或者第一個可用圖塊。從下拉選單可直接切換，完成後按「寫回草稿」。
+- 用「插入 → 畫圖」開新畫布，撳「寫回草稿」就會喺文件末尾加一個 Mermaid 圖塊。亦可以用 Mermaid 模板插入圖塊，或者開「圖形畫布」調整已有圖塊。畫布會揀游標所在嘅圖塊，或者第一個可用圖塊，亦可以用下拉選單切換。
 - 用「設定 → 主題」揀配色。用「設定 → 字體與縮放」分開設定編輯同預覽字體，同時調整兩邊嘅文字縮放。範圍係 60% 到 200%。可以輸入本機已安裝嘅字體名稱，留空就用預設。
 
 - 「字體與縮放」可讀取系統字體，亦可以手動輸入名稱。Latin 同 CJK 覆蓋會優先於編輯／預覽字體。預設 CJK 字形可揀 HAN_T、HAN_HK、HAN_S 或 Japanese，英文、俄文及其他文字會用系統 fallback。

@@ -37,12 +37,6 @@ func openBrowser(url string) error {
 }
 
 func main() {
-	if len(os.Args) == 3 && os.Args[1] == "--desktop-child" {
-		if err := serveDesktopWindow(os.Args[2]); err != nil {
-			log.Fatal(err)
-		}
-		return
-	}
 	if len(os.Args) == 3 && os.Args[1] == "--write-elevated" {
 		if err := documents.FinishElevatedWrite(os.Args[2]); err != nil {
 			log.Fatal(err)
@@ -50,7 +44,7 @@ func main() {
 		return
 	}
 	noBrowser := flag.Bool("no-browser", false, "serve ASU Editor without opening a window")
-	browser := flag.Bool("browser", false, "open the system browser instead of the desktop window")
+	browser := flag.Bool("browser", false, "open the system browser instead of a Chromium App window")
 	newInstance := flag.Bool("new-instance", false, "start an independent editor on an available port")
 	flag.Usage = func() {
 		fmt.Fprintf(flag.CommandLine.Output(), "Usage: %s [options] [file or directory ...]\n", filepath.Base(os.Args[0]))
@@ -127,15 +121,16 @@ func main() {
 		go func() {
 			defer close(desktopClosed)
 			if !*browser {
-				shown, err := runDesktopWindow(desktopContext, url, queue.windowPID.Store)
+				shown, err := runBrowserApp(desktopContext, url, queue.windowPID.Store)
 				if desktopContext.Err() != nil {
 					return
 				}
-				if err != nil {
-					log.Printf("Could not open the desktop window (%v). Opening the system browser.", err)
-				} else if shown {
+				if shown {
 					requestQuit()
 					return
+				}
+				if err != nil {
+					log.Printf("Could not open a Chromium App window (%v). Opening the system browser.", err)
 				}
 			}
 			if err := openBrowser(url); err != nil {

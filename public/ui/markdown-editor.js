@@ -102,7 +102,7 @@
   function markdownOptions(katex) {
     return {
       locale: cherryLocale,
-      locales: {[cherryLocale]:cherryMessages},
+      locales: {[cherryLocale]:{...cherryMessages, asuDrawDiagram:cherryMessages.graph || t('圖形畫布')}},
       themeSettings: {mainTheme:'dark'},
       externals: {katex},
       engine: {
@@ -112,7 +112,7 @@
           })
         },
         syntax: {
-          htmlBlock:false, image:false, mathBlock:{engine:'katex'}, inlineMath:{engine:'katex'},
+          htmlBlock:false, mathBlock:{engine:'katex'}, inlineMath:{engine:'katex'},
           codeBlock:{
             mermaid:{showSourceToolbar:true},
             customRenderer:{mermaid:window.aiwTaskDiagram.previewRenderer}
@@ -144,7 +144,7 @@
     };
   }
 
-  function mountEditor(rich, value, height, afterChange) {
+  function mountEditor(rich, value, height, afterChange, drawDiagram) {
     let editor;
     editor = new window.Cherry({
       id: rich.id,
@@ -156,8 +156,17 @@
           'undo', 'redo', '|',
           {bold:['bold','italic','underline','strikethrough','sub','sup','ruby','color','size']},
           'header', 'list', 'quote', 'detail', 'panel', 'timeline', '|',
-          {insert:['link','hr','br','code','formula','toc','table','graph']}
+          {insert:['link','hr','br','code','formula','toc','table','asuDrawDiagram']}
         ],
+        customMenu: {
+          asuDrawDiagram: window.Cherry.createMenuHook('asuDrawDiagram', {
+            iconName: 'insertChart',
+            onClick() {
+              this.updateMarkdown = false;
+              drawDiagram();
+            },
+          }),
+        },
         toolbarRight: ['fullScreen','shortcutKey','search'],
         bubble: ['bold','italic','strikethrough','quote'],
         float: ['table','code','graph'],
@@ -414,7 +423,7 @@
     layout();
   }
 
-  function addEditorModes(rich, cherry, modes, menuBar) {
+  function addEditorModes(rich, cherry, modes, menuBar, onModeChange) {
     const toolbar = rich.querySelector('.cherry-toolbar');
     addToolbarButton(toolbar, {
       label:t('插入腳註'),
@@ -425,24 +434,30 @@
     modes.hidden = false;
     const modeButtons = [...modes.querySelectorAll('[data-mode]')];
     const menuModes = [...menuBar.querySelectorAll('[data-menu-mode]')];
+    function setMode(mode) {
+      if (!modeButtons.some(button => button.dataset.mode === mode)) return;
+      cherry.switchModel(mode);
+      if (mode !== 'editOnly') cherry.refreshPreviewer();
+      for (const button of modeButtons) {
+        button.setAttribute('aria-pressed', String(button.dataset.mode === mode));
+      }
+      for (const item of menuModes) {
+        item.setAttribute('aria-pressed', String(item.dataset.menuMode === mode));
+      }
+    }
     for (const item of menuModes) {
       item.onclick = () => modeButtons.find(button => button.dataset.mode === item.dataset.menuMode).click();
     }
     for (const button of modeButtons) {
       button.onclick = () => {
-        cherry.switchModel(button.dataset.mode);
-        if (button.dataset.mode !== 'editOnly') cherry.refreshPreviewer();
-        for (const item of modeButtons) {
-          item.setAttribute('aria-pressed', String(item === button));
-        }
-        for (const item of menuModes) {
-          item.setAttribute('aria-pressed', String(item.dataset.menuMode === button.dataset.mode));
-        }
+        if (button.disabled) return;
+        setMode(button.dataset.mode);
+        onModeChange(button.dataset.mode);
       };
     }
     prepareShortcutSettings(cherry, menuBar.querySelector('#menu-shortcut-settings'));
     mountToolbarOverflow(toolbar, cherry, modes);
-    return toolbar;
+    return {toolbar, setMode};
   }
 
   function prepareShortcutSettings(cherry, menuItem) {

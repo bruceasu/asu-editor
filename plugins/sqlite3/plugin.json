@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "id": "sqlite3",
+  "platforms": {
+    "windows-amd64": {"executable": "windows-amd64/sqlite3.exe"},
+    "linux-amd64": {"executable": "linux-amd64/sqlite3"},
+    "linux-arm64": {"executable": "linux-arm64/sqlite3"}
+  }
+}

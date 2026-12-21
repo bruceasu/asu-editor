@@ -16,10 +16,10 @@ ASU Editor 原有程式同文件嘅版權歸各自權利人所有。發行包所
 | Archyne 圖形畫布及其相依元件 | [Archyne LICENSE](licenses/archyne.LICENSE)、[NOTICE](licenses/archyne.NOTICE)、[第三方元件清單](licenses/archyne.THIRD-PARTY-NOTICES.md) |
 | Go 標準程式庫 | [Go LICENSE](licenses/go.LICENSE)、[PATENTS](licenses/go.PATENTS) |
 | `golang.org/x/net`、`x/sys`、`x/text` | [Go x LICENSE](licenses/golang-x.LICENSE)、[PATENTS](licenses/golang-x.PATENTS) |
+| Google safeopen | [safeopen LICENSE](licenses/safeopen.LICENSE) |
 | go-toml v2.2.4 | [go-toml LICENSE](licenses/go-toml.LICENSE) |
 | chardet | [chardet LICENSE](licenses/chardet.LICENSE) |
 | Lorca | [Lorca LICENSE](licenses/lorca.LICENSE) |
-| go-webview2 及 go-winloader | [go-webview2 LICENSE](licenses/webview2.LICENSE)、[go-winloader LICENSE](licenses/go-winloader.LICENSE) |
 
 Archyne 內嘅 Azure 圖示歸 Microsoft 所有，其使用及分發條款載於 [Archyne NOTICE](licenses/archyne.NOTICE) 同 [Microsoft Azure 圖示條款](https://learn.microsoft.com/azure/architecture/icons/#icon-terms)。
 

@@ -364,6 +364,28 @@ main { padding: 12px 18px 0; }
 }
 #macro-status { overflow-wrap: anywhere; }
 #macro-status.macro-recording { color: var(--accent); }
+.database-dialog { width: min(96rem, calc(100% - 28px)); max-width: none; max-height: 94dvh; overflow: auto; }
+.database-header, .database-input { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.database-dialog h2 { margin: 0; }
+.database-config { display: grid; gap: 10px; margin-top: 12px; }
+.database-fields { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+.database-address { flex: 1 1 22rem; min-width: 0; }
+.database-fields select, .database-fields input { min-height: 30px; }
+.database-dialog #database-template {
+  width: 100%; min-height: 7em; resize: vertical; padding: 8px;
+  color: var(--text); background: var(--bg); border: 1px solid var(--line);
+  font-family: var(--font-family-mono); tab-size: 2;
+}
+.html-page-preview {
+  display: flex; flex-direction: column; gap: 8px;
+  height: 100%; padding: 10px; box-sizing: border-box;
+}
+.html-preview-toolbar { display: flex; gap: 8px; }
+.html-page-preview iframe { flex: 1 1 auto; min-height: 0; width: 100%; border: 1px solid var(--line); background: white; }
+.html-page-preview p { margin: 0; color: var(--muted); overflow-wrap: anywhere; }
+.database-dialog #database-affected { width: auto; }
+.database-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+#database-status { color: var(--muted); overflow-wrap: anywhere; }
 .field { display: grid; gap: 4px; font-size: 13px; }
 @media (max-width: 600px) {
   .document-bar, .document-tabs, main, footer { padding-inline: 10px; }

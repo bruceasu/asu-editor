@@ -21,6 +21,7 @@
   <script src="/editor-display.js" defer></script>
   <script src="/draft-cache.js" defer></script>
   <script src="/text-tools.js" defer></script>
+  <script src="/database.js" defer></script>
   <script src="/ai-translation.js" defer></script>
   <script src="/ai-writing.js" defer></script>
   <script src="/macros.js" defer></script>
@@ -76,6 +77,7 @@
           <button type="button" data-menu-mode="editOnly" aria-pressed="true">編輯模式</button>
           <button type="button" data-menu-mode="previewOnly" aria-pressed="false">預覽模式</button>
           <button type="button" data-menu-mode="edit&amp;preview" aria-pressed="false">雙欄模式</button>
+          <button class="menu-toggle" id="toggle-html-preview" type="button" aria-pressed="false" hidden>HTML 預覽</button>
           <button class="menu-toggle" id="toggle-line-numbers" type="button" aria-controls="markdown" aria-pressed="true">顯示行號</button>
           <button type="button" data-toolbar-right-action="fullScreen">禪模式</button>
           <button id="toggle-terminal" type="button" aria-expanded="false" aria-controls="terminal-panel" aria-keyshortcuts="Control+J"><span>終端機</span><kbd>Ctrl+J</kbd></button>
@@ -116,6 +118,8 @@
         <summary>工具</summary>
         <div class="app-menu-panel">
           <button id="open-text-tools" type="button" aria-haspopup="dialog">文字工具…</button>
+          <button id="open-database" type="button" aria-haspopup="dialog" aria-controls="database-dialog">資料庫…</button>
+          <button id="run-database-document" type="button"><span>執行文件查詢</span><kbd>Ctrl+Enter</kbd></button>
           <button id="open-ai-translation" type="button" aria-haspopup="dialog">AI 翻譯…</button>
           <button id="open-ai-writing" type="button" aria-controls="ai-writing-panel" aria-pressed="false">AI 寫作</button>
           <button id="open-diff" type="button" aria-haspopup="dialog">比較文件…</button>
@@ -486,6 +490,52 @@
         <button class="btn primary" type="submit">繼續</button>
       </div>
     </form>
+  </dialog>
+  <dialog class="editor-dialog database-dialog" id="database-dialog" aria-labelledby="database-title">
+    <header class="database-header">
+      <h2 id="database-title">資料庫</h2>
+      <button class="btn" id="database-close" type="button">關閉</button>
+    </header>
+    <div class="database-config">
+      <div class="database-fields">
+        <label id="database-profile-field" class="field" hidden>連線設定 <select id="database-profile"></select></label>
+        <label class="field">資料庫類型
+          <select id="database-kind">
+            <option value="sqlite">SQLite</option>
+            <option value="postgres">PostgreSQL</option>
+            <option value="mysql">MySQL</option>
+            <option value="redis">Redis</option>
+            <option value="mongo">MongoDB</option>
+          </select>
+        </label>
+        <label class="field database-address" id="database-address-field"><span id="database-address-label">連線網址</span>
+          <input id="database-address" type="password" autocomplete="off" spellcheck="false" required>
+        </label>
+        <button class="btn" id="database-browse" type="button">揀檔案…</button>
+        <label class="field" id="database-name-field" hidden>資料庫名稱 <input id="database-name" type="text" autocomplete="off" spellcheck="false"></label>
+      </div>
+      <div class="database-fields">
+        <label class="field">輸出格式
+          <select id="database-output-format">
+            <option value="html">HTML</option>
+            <option value="csv">CSV</option>
+            <option value="text">Text</option>
+            <option value="json">JSON</option>
+          </select>
+        </label>
+        <label class="field database-address">輸出檔案 <input id="database-output-file" type="text" autocomplete="off" spellcheck="false" placeholder="reports/result.html"></label>
+        <label class="field">查詢範例 <select id="database-example"></select></label>
+        <label id="database-affected-field"><input id="database-affected" type="checkbox"> 顯示 SQL 影響列數</label>
+      </div>
+      <label class="field">DSL 範本
+        <textarea id="database-template" rows="9" spellcheck="false" readonly></textarea>
+      </label>
+      <div class="database-actions">
+        <button class="btn primary" id="database-new-query" type="button">開啟查詢範本</button>
+        <button class="btn" id="database-copy-template" type="button">複製範本</button>
+        <span id="database-status" role="status" aria-live="polite"></span>
+      </div>
+    </div>
   </dialog>
   <dialog class="editor-dialog" id="text-tools-dialog" aria-labelledby="text-tools-title">
     <form method="dialog">

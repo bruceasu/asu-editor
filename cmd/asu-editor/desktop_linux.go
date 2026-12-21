@@ -48,7 +48,7 @@ func chromiumCandidates() []chromiumBrowser {
 	return result
 }
 
-func runDesktopWindow(ctx context.Context, address string, setPID func(uint32)) (bool, error) {
+func runBrowserApp(ctx context.Context, address string, setPID func(uint32)) (bool, error) {
 	if os.Getenv("DISPLAY") == "" && os.Getenv("WAYLAND_DISPLAY") == "" {
 		return false, nil
 	}
@@ -90,6 +90,3 @@ func runDesktopWindow(ctx context.Context, address string, setPID func(uint32)) 
 
 func allowDesktopActivation(uint32) {}
 func activateDesktop(uint32)        {}
-func serveDesktopWindow(string) error {
-	return errors.New("WebView2 is only available on Windows")
-}

@@ -5,6 +5,7 @@
   const modeButtons = [...modes.querySelectorAll('[data-mode]')];
   const editMode = modeButtons.find(button => button.dataset.mode === 'editOnly');
   const previewMode = modeButtons.find(button => button.dataset.mode === 'previewOnly');
+  let setMarkdownView;
   const file = byId('document-file');
   const status = byId('editor-status'), open = byId('open-document');
   const save = byId('save-document'), fresh = byId('new-document');
@@ -72,6 +73,35 @@
   const sourcePanel = document.createElement('div');
   sourcePanel.className = 'source-editor-panel';
   sourcePanel.hidden = true;
+  const htmlPreview = document.createElement('section');
+  htmlPreview.className = 'html-page-preview';
+  htmlPreview.hidden = true;
+  htmlPreview.setAttribute('aria-label', t('HTML 預覽'));
+  const htmlToolbar = document.createElement('div');
+  htmlToolbar.className = 'html-preview-toolbar';
+  const htmlSourceButton = document.createElement('button');
+  htmlSourceButton.className = 'btn';
+  htmlSourceButton.type = 'button';
+  htmlSourceButton.textContent = t('顯示 HTML 原碼');
+  const htmlReloadButton = document.createElement('button');
+  htmlReloadButton.className = 'btn';
+  htmlReloadButton.type = 'button';
+  htmlReloadButton.textContent = t('重新載入');
+  htmlToolbar.append(htmlSourceButton, htmlReloadButton);
+  const htmlPreviewStatus = document.createElement('p');
+  htmlPreviewStatus.setAttribute('role', 'status');
+  htmlPreviewStatus.hidden = true;
+  const htmlFrame = document.createElement('iframe');
+  htmlFrame.title = t('HTML 預覽');
+  htmlFrame.setAttribute('sandbox', 'allow-same-origin');
+  htmlFrame.referrerPolicy = 'no-referrer';
+  htmlFrame.hidden = true;
+  htmlPreview.append(htmlToolbar, htmlPreviewStatus, htmlFrame);
+  sourcePanel.append(htmlPreview);
+  const htmlPreviewButton = byId('toggle-html-preview');
+  const runDatabaseButton = byId('run-database-document');
+  let htmlPreviewRequest;
+  let runningDatabaseDocument = false;
   let saveTimer;
   const documents = [];
   const tabVisits = new Map();
@@ -355,8 +385,59 @@
     cherry.wrapperDom.hidden = !markdown;
     sourcePanel.hidden = markdown;
     statusLanguage.textContent = languageLabel(language);
+    for (const button of modeButtons) button.disabled = !markdown;
     for (const button of menuBar.querySelectorAll('[data-menu-mode]')) button.disabled = !markdown;
+    updateHTMLPreview();
   }
+
+  function updateHTMLPreview(refresh = false) {
+    const html = activeLanguage !== 'markdown' && /\.html?$/i.test(activeDocument?.name ?? '');
+    const preview = html && activeDocument.htmlPreview === true;
+    htmlPreviewButton.hidden = !html;
+    htmlPreviewButton.setAttribute('aria-pressed', String(preview));
+    htmlPreview.hidden = !preview;
+    if (sourceEditor) sourceEditor.view.dom.hidden = preview;
+    if (!preview) {
+      if (htmlPreviewRequest) {
+        htmlPreviewRequest.controller.abort();
+        htmlPreviewRequest = undefined;
+        htmlFrame.removeAttribute('src');
+      }
+      return;
+    }
+    const doc = activeDocument;
+    const {markdown, grant} = doc;
+    if (!refresh && htmlPreviewRequest?.doc === doc &&
+        htmlPreviewRequest.markdown === markdown && htmlPreviewRequest.grant === grant) return;
+    htmlPreviewRequest?.controller.abort();
+    const controller = new AbortController();
+    htmlPreviewRequest = {doc, markdown, grant, controller};
+    htmlFrame.hidden = true;
+    htmlFrame.removeAttribute('src');
+    htmlPreviewStatus.hidden = false;
+    htmlPreviewStatus.textContent = t('載入中…');
+    requestAPI('html-preview', {html:markdown, grant}, true, false, controller.signal)
+      .then(response => response.json())
+      .then(({url}) => {
+        if (controller.signal.aborted) return;
+        htmlFrame.src = url;
+        htmlFrame.hidden = false;
+        htmlPreviewStatus.hidden = true;
+      })
+      .catch(error => {
+        if (!controller.signal.aborted) htmlPreviewStatus.textContent = t('未能預覽 HTML：{error}', {error:error.message});
+      });
+  }
+
+  htmlReloadButton.onclick = () => updateHTMLPreview(true);
+
+  htmlPreviewButton.onclick = htmlSourceButton.onclick = () => {
+    if (htmlPreviewButton.hidden) return;
+    activeDocument.htmlPreview = !activeDocument.htmlPreview;
+    storeDraft();
+    if (activeDocument.htmlPreview) htmlSourceButton.focus();
+    else editor.getCodeMirror().focus();
+  };
 
   function editorFacade() {
     const isMarkdown = () => activeLanguage === 'markdown';
@@ -449,6 +530,8 @@
             path:typeof doc.path === 'string' ? doc.path : undefined,
             revision:typeof doc.revision === 'string' ? doc.revision : undefined,
             languageMode:Object.hasOwn(languageLabels, doc.languageMode) ? doc.languageMode : undefined,
+            viewMode:modeButtons.some(button => button.dataset.mode === doc.viewMode) ? doc.viewMode : undefined,
+            htmlPreview:doc.htmlPreview === true || undefined,
             lineEnding:requiredEOL(doc.path || doc.name) || (Object.values(lineEndings).includes(doc.lineEnding) ? doc.lineEnding : '\n'),
             savedLineEnding:Object.values(lineEndings).includes(doc.savedLineEnding) ? doc.savedLineEnding : doc.lineEnding || '\n',
             savedMarkdown:typeof doc.savedMarkdown === 'string' ? doc.savedMarkdown : doc.markdown,
@@ -546,6 +629,7 @@
   function storeDraft() {
     if (!editor || !activeDocument) return;
     captureDocument();
+    updateHTMLPreview();
     updateFileControls();
     renderTabs();
     updateOutline(activeDocument.markdown);
@@ -553,8 +637,8 @@
     try {
       const snapshot = JSON.stringify({
         activeId:activeDocument.id,
-        documents:documents.map(({id, cacheId, name, markdown, encoding, grant, path, revision, lineEnding, languageMode, savedMarkdown, savedName, savedEncoding, savedLineEnding}) => ({
-          id, cacheId, name, markdown, encoding, grant, path, revision, lineEnding, languageMode,
+        documents:documents.map(({id, cacheId, name, markdown, encoding, grant, path, revision, lineEnding, languageMode, viewMode, htmlPreview, savedMarkdown, savedName, savedEncoding, savedLineEnding}) => ({
+          id, cacheId, name, markdown, encoding, grant, path, revision, lineEnding, languageMode, viewMode, htmlPreview,
           savedMarkdown:markdown === savedMarkdown ? undefined : savedMarkdown,
           savedName:name === savedName ? undefined : savedName,
           savedEncoding:encoding === savedEncoding ? undefined : savedEncoding,
@@ -631,14 +715,13 @@
         view.dispatch({selection:{anchor:clamp(anchor), head:clamp(head)}});
       }
       applyTheme();
-      editor.refreshPreviewer();
+      if (language === 'markdown') setMarkdownView(doc.viewMode || 'editOnly');
       if (!line) requestAnimationFrame(() => {
         if (activeDocument === doc && editor.getCodeMirror() === view) view.scrollDOM.scrollTop = scrollTop ?? previous?.scrollTop ?? 0;
       });
     }
     if (startEditing) {
-      if (language === 'markdown') editMode.click();
-      view.focus();
+      if (language !== 'markdown' || doc.viewMode !== 'previewOnly') view.focus();
     } else if (transferFocus && (language !== 'markdown' || previewMode.getAttribute('aria-pressed') !== 'true')) view.focus();
     if (line > 0) {
       const position = view.state.doc.line(Math.min(line, view.state.doc.lines)).from;
@@ -745,7 +828,7 @@
     focusActiveTab();
   }
 
-  function openCanvas(code) {
+  function openCanvas(code, {newBlock = false} = {}) {
     if (activeLanguage !== 'markdown') return;
     const doc = activeDocument;
     const markdown = editor.getMarkdown();
@@ -755,7 +838,7 @@
       editor.setMarkdown(updated);
       editor.refreshPreviewer();
       storeDraft();
-    }, {code, cursor});
+    }, {code, cursor, newBlock});
   }
 
   tabs.onclick = event => {
@@ -805,6 +888,42 @@
     const response = await requestAPI('files', {action, ...fields}, true);
     return response.status === 204 ? null : response.json();
   }
+
+  async function openDatabaseBuffer(base, extension, content, preview = false) {
+    await getSourceEditor();
+    const names = new Set(documents.map(doc => doc.name));
+    let name = base + '.' + extension;
+    for (let suffix = 2; names.has(name); suffix++) name = base + '-' + suffix + '.' + extension;
+    const doc = createDocument(name, content, {savedMarkdown:''});
+    if (preview) doc.htmlPreview = true;
+    activateDocument(doc);
+    if (preview) htmlSourceButton.focus();
+    else editor.getCodeMirror().focus();
+  }
+
+  runDatabaseButton.onclick = async () => {
+    if (!editor || !activeDocument || runningDatabaseDocument) return;
+    runningDatabaseDocument = runDatabaseButton.disabled = true;
+    status.textContent = t('執行緊查詢…');
+    try {
+      const {state} = editor.getCodeMirror();
+      const source = state.doc.toString();
+      const response = await requestAPI('database', {action:'run-editor', source, grant:activeDocument.grant}, true);
+      const result = await response.json();
+      if (result.path) {
+        status.textContent = t('查詢結果已儲存到 {path}', {path:result.path}) +
+          (result.truncated ? ' ' + t('結果已截短。') : '');
+        return;
+      }
+      const extension = result.format === 'text' ? 'txt' : result.format;
+      await openDatabaseBuffer('query-result', extension, result.content ?? '', result.format === 'html');
+      status.textContent = t(result.truncated ? '結果已截短。' : '已執行。');
+    } catch (error) {
+      status.textContent = error.message;
+    } finally {
+      runningDatabaseDocument = runDatabaseButton.disabled = false;
+    }
+  };
 
   async function nativeTextTool(payload) {
     return (await requestAPI('text-tools', payload, true)).json();
@@ -1346,6 +1465,8 @@
       'menu-shortcut-settings': 'settings shortcuts keyboard keybindings 快捷键',
       'open-display-settings': 'font typography appearance zoom 字型 字号 字体 缩放',
       'open-text-tools': 'text tools formatting convert 字符轉換 字符转换',
+      'open-database': 'database SQL PostgreSQL MySQL SQLite Redis MongoDB 查詢 查询 資料庫 数据库',
+      'run-database-document': 'database SQL execute query Redis MongoDB 執行 查詢',
       'open-ai-translation': 'ai translate translation 翻譯 翻译 英語 日語 中文 廣東話',
       'open-ai-writing': 'ai writing assistant proofread rewrite summarize 校對 校对 潤色 润色 續寫 续写 草稿 摘要',
       'open-about': 'about version help license copyright 關於 关于 授權 版本',
@@ -1488,19 +1609,25 @@
       workspace.style.setProperty('--editor-height', Math.max(terminalHeight ? 180 : 260, window.innerHeight - header - tabs.offsetHeight - footer - terminalHeight - 12) + 'px');
     };
     measure();
-    cherry = mountEditor(root, languageFor(activeDocument) === 'markdown' ? activeDocument.markdown : '', 'var(--editor-height)', changed);
+    cherry = mountEditor(root, languageFor(activeDocument) === 'markdown' ? activeDocument.markdown : '',
+      'var(--editor-height)', changed, () => openCanvas(undefined, {newBlock:true}));
     root.append(sourcePanel);
     editor = editorFacade();
     trackCursorStatus(cherry.getCodeMirror());
     applyTheme();
     root.querySelector('[contenteditable=true]')?.setAttribute('aria-label', t('Markdown 內容'));
-    const toolbar = addEditorModes(root, cherry, modes, menuBar);
+    const {toolbar, setMode} = addEditorModes(root, cherry, modes, menuBar, mode => {
+      activeDocument.viewMode = mode;
+      storeDraft();
+    });
+    setMarkdownView = setMode;
     const language = languageFor(activeDocument);
     if (language !== 'markdown') {
       await getSourceEditor();
       sourceEditor.view.setState(sourceEditor.state(activeDocument.markdown, language));
     }
     setLanguage(language);
+    if (language === 'markdown') setMarkdownView(activeDocument.viewMode || 'editOnly');
     workspacePanel = window.asuWorkspace.mountWorkspace({
       request: async fields => {
         const response = await requestAPI('workspaces', fields, true);
@@ -1523,10 +1650,16 @@
     });
     const zoomCommands = window.asuDisplay.mountDisplaySettings(root, () => editor.getCodeMirror().requestMeasure(),
       async () => (await requestAPI('fonts')).json());
+    window.asuDatabase.mount({
+      request: (fields, signal) => requestAPI('database', fields, fields !== undefined, false, signal),
+      openQuery: (extension, source) => openDatabaseBuffer('query', extension, source)
+        .catch(error => { status.textContent = error.message; }),
+      canChooseFile: apiFeatures?.native,
+    });
     window.asuTerminal.mount({
       getGrant:() => activeDocument?.grant,
       request:async fields => (await requestAPI('terminal/sessions', fields, true)).json(),
-        requestProfiles:async fields => (await requestAPI('terminal/profiles', fields, fields !== undefined)).json(),
+      requestProfiles:async fields => (await requestAPI('terminal/profiles', fields, fields !== undefined)).json(),
       onLayout:() => {
         measure();
         editor.getCodeMirror().requestMeasure();
@@ -1583,7 +1716,8 @@
       commands:all => [
         ...listCommands(all).map(command => ({
           ...command, editorBinding:['undo', 'redo', 'search'].includes(command.id),
-          accepts:['undo', 'redo', 'search'].includes(command.id) ? event => !event.target.closest?.('.terminal-pane') : undefined,
+          accepts:command.id === 'run-database-document' ? event => editor.getCodeMirror().contentDOM.contains(event.target)
+            : ['undo', 'redo', 'search'].includes(command.id) ? event => !event.target.closest?.('.terminal-pane') : undefined,
         })),
         ...(all || activeLanguage === 'markdown' ? markdownCommands : []),
       ],
@@ -1596,6 +1730,7 @@
         'save-document':applePlatform ? ['Meta+S', 'Ctrl+S'] : ['Ctrl+S'],
         'close-document':['Ctrl+W'], 'quit-editor':['Ctrl+Q'], 'shortcut-prefix':['Ctrl+M'],
         'toggle-terminal':['Ctrl+J'], 'menu-shortcut-settings':['Ctrl+/'],
+        'run-database-document':applePlatform ? ['Meta+Enter', 'Ctrl+Enter'] : ['Ctrl+Enter'],
         'open-command-palette':applePlatform ? ['Meta+Shift+P', 'Ctrl+Shift+P'] : ['Ctrl+Shift+P'],
         'next-document':['Ctrl+Tab', 'Alt+PageDown'], 'previous-document':['Ctrl+Shift+Tab', 'Alt+PageUp'],
         'status-position':['Ctrl+G'],
