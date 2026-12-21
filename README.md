@@ -6,6 +6,7 @@
 
 - [設計](docs/design.md) 整體架構、模組職責、資料儲存同本機 API。
 - [Usage](docs/usage.md) 安裝、啟動、文件及工作區操作同快捷鍵。
+- [環境變數清單](docs/usage.md#環境變數) 匯出工具、插件、AI 同打包設定。
 - [語言檔](languages/) 介面翻譯以 TOML 維護，發行版附帶 `.toml.gz`。新增語言檔到執行檔旁邊嘅 `languages/` 後，重新載入就可以揀。
 - [如何新增自訂功能](docs/custom-functions.md) 新增工具列按鈕、選單指令、Markdown 擴充同 Go 功能嘅做法。
 - [更新記錄](docs/ChangeLog) 已加入嘅功能同發行變更。

@@ -517,6 +517,14 @@
 "Could not find a Git repository for this file" = "Could not find a Git repository for this file."
 "This file has no version in Git HEAD" = "This file has no version in Git HEAD."
 
+"匯出 Markdown 為 HTML…" = "Export Markdown as HTML"
+"匯出 Markdown 為 PDF…" = "Export Markdown as PDF"
+"匯出 Markdown 為 Word…" = "Export Markdown as Word"
+"未搵到所需嘅匯出工具。" = "The required export tool is unavailable."
+"匯出緊 {name}…" = "Exporting {name}…"
+
+"匯出檔案冇內容。" = "The export file is empty."
+
 [source]
 
 

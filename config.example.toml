@@ -28,7 +28,7 @@ api_key_env = "ASU_CODEX_API_KEY"
 max_input_bytes = 8192 # Counts the UTF-8 prompt, source excerpt and recent dialogue.
 max_output_tokens = 2048 # Sent as a token limit to OpenAI and DeepSeek.
 
-# Database client settings go in ~/.config/asu-edit/config.toml.
+# Database clients share this file with AI, Terminal and shortcut settings.
 # Omit executable to use the matching portable plugin or PATH.
 # [database.clients.postgres]
 # executable = 'C:\path\to\psql.exe'

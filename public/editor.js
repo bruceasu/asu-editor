@@ -1058,6 +1058,12 @@
     interfaceLanguage.disabled = fileOperation;
     reload.disabled = reloadWithEncoding.disabled = fileOperation || !canReload;
     saveAs.disabled = byId('download-document').disabled = fileOperation;
+    for (const format of ['html', 'pdf', 'docx']) {
+      const button = byId('export-markdown-' + format);
+      const ready = apiFeatures?.markdownExport && (format !== 'docx' || apiFeatures.docxExport);
+      button.disabled = fileOperation || !doc || languageFor(doc) !== 'markdown' || !ready;
+      button.title = ready ? '' : t('未搵到所需嘅匯出工具。');
+    }
     elevatedSave.hidden = !apiFeatures?.elevated;
     elevatedSave.disabled = fileOperation;
     save.firstElementChild.textContent = apiFeatures?.native || (doc?.grant && apiFeatures) ? t('儲存') : t('下載 .md');
@@ -1341,14 +1347,33 @@
     const data = apiFeatures
       ? await (await requestAPI('encode?encoding=' + encodeURIComponent(snapshot.encoding), diskText(snapshot, name))).blob()
       : new Blob([diskText(snapshot, name)], {type:'text/plain;charset=utf-8'});
+    downloadFile(data, name);
+    storeDraft();
+    status.textContent = t('已要求瀏覽器下載 {name}', {name});
+  }
+
+  function downloadFile(data, name) {
     const link = document.createElement('a');
     const url = URL.createObjectURL(data);
     link.href = url;
     link.download = name;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    storeDraft();
-    status.textContent = t('已要求瀏覽器下載 {name}', {name:link.download});
+  }
+
+  function exportMarkdown(format) {
+    captureDocument();
+    const {markdown, name, grant} = activeDocument;
+    const base = name.replace(/\.[^.]+$/, '').trim().replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_') || 'document';
+    const filename = base + '.' + format;
+    return runFileOperation(async () => {
+      status.textContent = t('匯出緊 {name}…', {name:filename});
+      const response = await requestAPI('markdown-export', {format, markdown, name, grant}, true);
+      const data = await response.blob();
+      if (!data.size) throw Error(t('匯出檔案冇內容。'));
+      downloadFile(data, filename);
+      status.textContent = t('已要求瀏覽器下載 {name}', {name:filename});
+    });
   }
 
   function saveFile(saveAsFile = false, elevated = false, download = false, doc = activeDocument) {
@@ -1425,6 +1450,9 @@
     renameInput.select();
   };
   byId('download-document').onclick = () => saveFile(false, false, true);
+  for (const format of ['html', 'pdf', 'docx']) {
+    byId('export-markdown-' + format).onclick = () => exportMarkdown(format);
+  }
   encodingPicker.onchange = () => { activeDocument.encoding = encodingPicker.value; storeDraft(); };
   function changeLineEnding(event) {
     activeDocument.lineEnding = lineEndings[event.target.value];

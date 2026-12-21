@@ -44,6 +44,16 @@ for client in psql mysql sqlite3 redis-cli mongosh; do
     mkdir -p -- "$package/plugins/$client"
     cp -- "plugins/$client/plugin.json" "$package/plugins/$client/"
 done
+exporter="$package/plugins/md2html"
+mermaid_source=${ASU_MERMAID_TOOLS_SOURCE:-"$root/../mermaid-tools/go"}
+mkdir -p -- "$exporter"
+cp -- plugins/md2html/plugin.json "$exporter/"
+if [ -f "$mermaid_source/go.mod" ]; then
+    mkdir -p -- "$exporter/linux-$arch"
+    (cd -- "$mermaid_source" && GOOS=linux GOARCH="$arch" CGO_ENABLED=0 go build -trimpath -ldflags '-s -w' -o "$exporter/linux-$arch/md2html" ./cmd/md2html)
+else
+    printf 'mermaid-tools/go source is unavailable. The package uses an installed md2html for export.\n' >&2
+fi
 GOOS=linux GOARCH="$arch" CGO_ENABLED=0 go build -tags compressed -trimpath -ldflags "$flags" -o "$package/asu-editor" ./cmd/asu-editor
 chmod 755 "$package/asu-editor"
 cp -R -- config.example.toml COPYRIGHT.md README.md docs licenses "$package/"

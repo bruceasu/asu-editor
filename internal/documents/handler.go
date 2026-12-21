@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -72,7 +73,10 @@ func NewHandler(host string, fallback http.Handler, takeLaunch func() string, qu
 	}
 	api := &fileAPI{host: host, key: key, fallback: fallback, workspacePath: workspacePath, takeLaunch: takeLaunch, quit: quit}
 	if home != "" {
-		api.userConfigPath = filepath.Join(home, ".config", "asu-edit", "config.toml")
+		api.userConfigPath = filepath.Join(filepath.Dir(workspacePath), "config.toml")
+		if err := api.migrateUserConfig(filepath.Join(home, ".config", "asu-edit", "config.toml")); err != nil {
+			log.Printf("Could not migrate the legacy ASU Editor configuration: %v", err)
+		}
 	}
 	return http.HandlerFunc(api.serve), err
 }
@@ -168,6 +172,7 @@ func (api *fileAPI) serve(w http.ResponseWriter, r *http.Request) {
 		native = native && len(api.key) > 0
 		jsonResponse(w, http.StatusOK, map[string]bool{
 			"native": native, "elevated": native && elevated, "launch": api.takeLaunch != nil && len(api.key) > 0,
+			"markdownExport": markdownExportAvailable(), "docxExport": pandocAvailable(),
 		})
 		return
 	}
@@ -208,6 +213,10 @@ func (api *fileAPI) serve(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.URL.Path == "/api/html-preview" {
 		api.createHTMLPreview(w, r)
+		return
+	}
+	if r.URL.Path == "/api/markdown-export" {
+		api.exportMarkdown(w, r)
 		return
 	}
 	if r.URL.Path == "/api/launch" {

@@ -517,6 +517,14 @@
 "Could not find a Git repository for this file" = "このファイルの Git リポジトリが見つかりません。"
 "This file has no version in Git HEAD" = "Git HEAD にこのファイルのバージョンがありません。"
 
+"匯出 Markdown 為 HTML…" = "Markdown を HTML に書き出す"
+"匯出 Markdown 為 PDF…" = "Markdown を PDF に書き出す"
+"匯出 Markdown 為 Word…" = "Markdown を Word に書き出す"
+"未搵到所需嘅匯出工具。" = "書き出しに必要なツールが見つかりません。"
+"匯出緊 {name}…" = "{name} を書き出しています…"
+
+"匯出檔案冇內容。" = "書き出したファイルが空です。"
+
 [source]
 "Find" = "検索"
 "Replace" = "置換"

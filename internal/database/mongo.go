@@ -2,13 +2,18 @@ package database
 
 import (
 	"context"
+	_ "embed"
 	"encoding/json"
 	"errors"
 	"strings"
 )
 
+//go:embed mongo_syntax.js
+var mongoSyntaxScript string
+
 const mongoCommandScript = `
-const command = EJSON.parse(require('fs').readFileSync(0, 'utf8'), {relaxed: false});
+const input = require('fs').readFileSync(0, 'utf8').trim();
+const command = EJSON.parse(input.startsWith('{') ? input : mongoCRUD(input), {relaxed: false});
 const name = process.env.ASU_MONGO_DATABASE;
 const database = new Mongo(process.env.ASU_MONGO_URI).getDB(name);
 const reply = database.runCommand(command);
@@ -40,12 +45,17 @@ func (r Runner) runMongo(ctx context.Context, conn Connection, command string) (
 	if !strings.HasPrefix(conn.Address, "mongodb://") && !strings.HasPrefix(conn.Address, "mongodb+srv://") {
 		return Result{}, errors.New("use a MongoDB connection URL")
 	}
-	var input documentRow
-	if err := json.Unmarshal([]byte(command), &input); err != nil || len(input) == 0 {
-		return Result{}, errors.New("enter a MongoDB Extended JSON command document")
+	command = strings.TrimSpace(command)
+	if strings.HasPrefix(command, "{") {
+		var input documentRow
+		if err := json.Unmarshal([]byte(command), &input); err != nil || len(input) == 0 {
+			return Result{}, errors.New("enter a MongoDB Extended JSON command document")
+		}
+	} else if !strings.HasPrefix(command, "db.") {
+		return Result{}, errors.New("enter a MongoDB command such as db.users.find({})")
 	}
 	out, err := r.runClient(ctx, "mongo", command, []string{"ASU_MONGO_URI=" + conn.Address, "ASU_MONGO_DATABASE=" + conn.Database},
-		[]string{"--nodb", "--norc", "--quiet", "--eval", mongoCommandScript})
+		[]string{"--nodb", "--norc", "--quiet", "--eval", mongoSyntaxScript + mongoCommandScript})
 	if err != nil {
 		return Result{}, err
 	}

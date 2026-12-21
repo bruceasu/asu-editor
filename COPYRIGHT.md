@@ -8,6 +8,8 @@ ASU Editor 原有程式同文件嘅版權歸各自權利人所有。發行包所
 | --- | --- |
 | Cherry Markdown 0.11.15 | [Cherry Markdown LICENSE](licenses/cherry-markdown.LICENSE) |
 | Mermaid 12.4.1 | [Mermaid LICENSE](licenses/mermaid.LICENSE) |
+| Mermaid 11.12.1（Markdown 匯出插件） | [Mermaid LICENSE](licenses/mermaid.LICENSE) |
+| Goldmark 1.7.13（Markdown 匯出插件） | [Goldmark LICENSE](licenses/goldmark.LICENSE) |
 | KaTeX 0.19.1（含字體） | [KaTeX LICENSE](licenses/katex.LICENSE) |
 | SQL Formatter 15.8.2 | [SQL Formatter LICENSE](licenses/sql-formatter.LICENSE) |
 | CodeMirror 編輯器及其相依元件 | [CodeMirror 授權及版權](licenses/source-editor.LICENSES.txt) |

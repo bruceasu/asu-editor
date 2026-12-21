@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "id": "md2html",
+  "platforms": {
+    "windows-amd64": {"executable": "windows-amd64/md2html.exe"},
+    "linux-amd64": {"executable": "linux-amd64/md2html"},
+    "linux-arm64": {"executable": "linux-arm64/md2html"}
+  }
+}

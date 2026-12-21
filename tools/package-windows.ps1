@@ -4,7 +4,8 @@ param(
     [switch] $IncludeLocalTools,
     [ValidatePattern('^[A-Za-z0-9][A-Za-z0-9.+-]*$')]
     [string] $Version,
-    [switch] $Minimal
+    [switch] $Minimal,
+    [string] $MermaidToolsSource = $env:ASU_MERMAID_TOOLS_SOURCE
 )
 
 $ErrorActionPreference = 'Stop'
@@ -100,6 +101,26 @@ try {
         $asuPluginOutput = Join-Path $asuPackagePlugins $asuID
         [void][IO.Directory]::CreateDirectory($asuPluginOutput)
         Copy-Item -LiteralPath (Join-Path $asuPlugins "$asuID/plugin.json") -Destination $asuPluginOutput
+    }
+    if (-not $MermaidToolsSource) {
+        $MermaidToolsSource = Join-Path (Split-Path -Parent $asuRoot) 'mermaid-tools/go'
+    }
+    $asuExporter = Join-Path $asuPackagePlugins 'md2html'
+    [void][IO.Directory]::CreateDirectory($asuExporter)
+    Copy-Item -LiteralPath (Join-Path $asuPlugins 'md2html/plugin.json') -Destination $asuExporter
+    if (Test-Path -LiteralPath (Join-Path $MermaidToolsSource 'go.mod') -PathType Leaf) {
+        $asuExporterPlatform = Join-Path $asuExporter 'windows-amd64'
+        [void][IO.Directory]::CreateDirectory($asuExporterPlatform)
+        Push-Location -LiteralPath $MermaidToolsSource
+        try {
+            $env:GOOS = 'windows'
+            $env:GOARCH = 'amd64'
+            $env:CGO_ENABLED = '0'
+            go build -trimpath -ldflags '-s -w' -o (Join-Path $asuExporterPlatform 'md2html.exe') ./cmd/md2html
+            if ($LASTEXITCODE -ne 0) { throw "Markdown export plugin build failed with exit code $LASTEXITCODE" }
+        } finally { Pop-Location }
+    } else {
+        Write-Warning 'mermaid-tools/go source is unavailable. This ZIP uses an installed md2html for export.'
     }
     foreach ($asuFile in 'config.example.toml', 'COPYRIGHT.md', 'README.md') {
         Copy-Item -LiteralPath (Join-Path $asuRoot $asuFile) -Destination $asuStage

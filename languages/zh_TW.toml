@@ -517,6 +517,14 @@
 "Could not find a Git repository for this file" = "找不到此檔案的 Git 儲存庫。"
 "This file has no version in Git HEAD" = "Git HEAD 裡沒有這個檔案的版本。"
 
+"匯出 Markdown 為 HTML…" = "將 Markdown 匯出為 HTML"
+"匯出 Markdown 為 PDF…" = "將 Markdown 匯出為 PDF"
+"匯出 Markdown 為 Word…" = "將 Markdown 匯出為 Word"
+"未搵到所需嘅匯出工具。" = "找不到所需的匯出工具。"
+"匯出緊 {name}…" = "正在匯出 {name}…"
+
+"匯出檔案冇內容。" = "匯出的檔案是空的。"
+
 [source]
 "Find" = "搜尋"
 "Replace" = "取代"

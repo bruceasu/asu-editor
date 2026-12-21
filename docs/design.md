@@ -65,6 +65,7 @@ flowchart LR
 | `GET /api/terminal/profiles`、`POST /api/terminal/profiles` | 讀取設定檔及預設值，或者以 `save`、`remove`、`default` 更新本機 TOML。 |
 | `GET /api/database`、`POST /api/database` | 列出連線設定、執行查詢同命令，或者選取 SQLite 檔案。 |
 | `POST /api/html-preview` | 以目前 HTML 草稿建立獨立嘅本機預覽網址。 |
+| `POST /api/markdown-export` | 用 `{markdown, format, name, grant?}` 匯出目前草稿。回傳 HTML、PDF 或 DOCX 檔案。授權用嚟限定本機圖片嘅根目錄。 |
 
 JS 同 Go 以路由、JSON 欄位、HTTP 狀態碼訂明請求同回應。現有操作都可用 HTTP 狀態碼表達完成、取消同衝突，所以沿用 HTTP/JSON。Terminal 嘅連續輸入輸出有獨立嘅雙向協議。CLI 插件用版本化嘅 stdin/stdout JSON。
 
@@ -75,6 +76,8 @@ JS 同 Go 以路由、JSON 欄位、HTTP 狀態碼訂明請求同回應。現有
 `{action:"run-editor", source, grant?}` 解析文件頭嘅連線同輸出註釋，並執行剩餘內容。無 `@file` 時回傳 `{format, content, truncated?}`，前端以相應副檔名開新分頁。指定 `@file` 時以文件授權解析相對路徑，並用現有嘅原子存檔流程建立新檔，撞名就加本機時間及序號。回傳 `{format, path, truncated?}`。HTML 結果會開啟整頁預覽。
 
 Go 喺現有本機 API 嘅 Host、Origin 同請求標頭檢查後啟動客戶端插件，依次查看 TOML 嘅 `database.clients`、原生插件 manifest 同 `PATH`。各 adapter 將 PostgreSQL CSV、MySQL XML、SQLite JSON、Redis JSON 或 MongoDB Extended JSON 整理為 `{columns, rows, text, affected, truncated}`。編輯器查詢結果由 Go 轉成 HTML、CSV、Text 或 JSON。面板負責產生 DSL 範本。
+
+MongoDB adapter 接收 Extended JSON 命令或者一條 `db.collection.method(...)` 操作。透過 stdin 傳入固定嘅 `mongosh` 腳本。腳本會解析指定方法同字面參數，再產生 MongoDB 命令文件。
 
 ### 比較文件協議
 

@@ -16,10 +16,10 @@
       '刪除資料': 'DEL asu:demo',
     },
     mongo: {
-      '新增資料': '{"insert":"asu_demo","documents":[{"_id":1,"name":"Ada"}]}',
-      '查詢資料': '{"find":"asu_demo","filter":{},"sort":{"_id":1},"limit":100}',
-      '更新資料': '{"update":"asu_demo","updates":[{"q":{"_id":1},"u":{"$set":{"name":"Grace"}}}]}',
-      '刪除資料': '{"delete":"asu_demo","deletes":[{"q":{"_id":1},"limit":1}]}',
+      '新增資料': 'db.asu_demo.insertOne({ _id: "demo-1", name: "Ada" })',
+      '查詢資料': 'db.asu_demo.find({}).sort({ _id: 1 }).limit(100)',
+      '更新資料': 'db.asu_demo.updateOne({ _id: "demo-1" }, { $set: { name: "Grace" } })',
+      '刪除資料': 'db.asu_demo.deleteOne({ _id: "demo-1" })',
     },
   };
   const addresses = {
