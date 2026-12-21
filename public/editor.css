@@ -140,9 +140,20 @@ body.editor-exited > :not(#editor-exited) { display: none !important; }
 .about-links { display: grid; gap: 7px; padding-inline-start: 20px; }
 .about-links a { color: var(--accent); }
 .diff-dialog { width: min(60rem, calc(100% - 2rem)); }
+#diff-dialog { width: min(90rem, calc(100% - 2rem)); }
 .translation-dialog:has(#ai-translation-result:not([hidden])) { width: min(55rem, calc(100% - 2rem)); }
 .translation-dialog textarea { width: 100%; max-height: 44vh; resize: vertical; background: var(--bg); color: var(--text); border: 1px solid var(--line); padding: 8px; }
-.diff-dialog .field { margin-block: 10px; }
+.diff-options { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 12px; margin-block: 10px; }
+.diff-headings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); background: var(--nav); border-bottom: 1px solid var(--line); }
+.diff-headings strong { padding: 7px 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#diff-split { border: 1px solid var(--line); }
+#diff-merge .cm-mergeView { max-height: 55dvh; }
+#diff-merge .cm-merge-a .cm-changedLine { background: color-mix(in srgb, #d84a58 16%, var(--bg)); }
+#diff-merge .cm-merge-b .cm-changedLine { background: color-mix(in srgb, #32a66a 16%, var(--bg)); }
+#diff-merge .cm-merge-a .cm-changedText { background: color-mix(in srgb, #d84a58 34%, transparent); }
+#diff-merge .cm-merge-b .cm-changedText { background: color-mix(in srgb, #32a66a 36%, transparent); }
+#diff-merge .diff-apply { color: var(--text); background: var(--nav); border: 1px solid var(--line); border-radius: 4px; }
+#diff-merge .diff-apply:focus-visible { outline: 2px solid var(--accent); }
 #diff-result { overflow: auto; max-height: 52vh; padding: 10px; border: 1px solid var(--line); background: var(--bg); }
 .display-settings-fields { display: grid; gap: 12px; }
 .font-field { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; }

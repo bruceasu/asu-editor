@@ -596,8 +596,18 @@
     <form method="dialog">
       <h2 id="diff-title">比較文件</h2>
       <p id="diff-current"></p>
-      <label class="field">比較基準 <select id="diff-baseline" autofocus></select></label>
+      <div class="diff-options">
+        <label class="field">比較基準 <select id="diff-baseline" autofocus></select></label>
+        <label class="field">比較方式 <select id="diff-mode">
+          <option value="split">左右並排</option>
+          <option value="unified">統一差異</option>
+        </select></label>
+      </div>
       <p id="diff-status" role="status"></p>
+      <div id="diff-split" hidden>
+        <div class="diff-headings"><strong id="diff-left-label"></strong><strong id="diff-right-label"></strong></div>
+        <div id="diff-merge"></div>
+      </div>
       <pre id="diff-result" aria-label="文件差異" hidden></pre>
       <div class="dialog-actions">
         <button class="btn" id="diff-close" type="button">關閉</button>

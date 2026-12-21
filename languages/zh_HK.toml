@@ -506,6 +506,17 @@
 "複製範本" = "複製範本"
 "範本已複製。" = "範本已複製。"
 
+"比較方式" = "比較方式"
+"左右並排" = "左右並排"
+"統一差異" = "統一差異"
+"Git HEAD 版本" = "Git HEAD 版本"
+"將呢段套用到目前文件" = "將呢段套用到目前文件"
+"目前文件已變更，請重新比較。" = "目前文件已變更，請重新比較。"
+"開多一份文件，或者先儲存目前文件。" = "開多一份文件，或者先儲存目前文件。"
+"Git is unavailable; install it and put it on PATH" = "搵唔到 Git，請安裝後加去 PATH。"
+"Could not find a Git repository for this file" = "搵唔到呢份文件嘅 Git repository。"
+"This file has no version in Git HEAD" = "Git HEAD 入面冇呢份文件嘅版本。"
+
 [source]
 "Find" = "搜尋"
 "Replace" = "取代"

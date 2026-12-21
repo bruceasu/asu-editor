@@ -36,7 +36,7 @@ Windows 發行版以視窗程式建置，啟動時不會顯示命令列視窗，
 
 `--new-instance` 會用空閒端口啟動獨立伺服器同視窗。一般瀏覽器模式會沿用現有頁面接收路徑，視窗焦點由瀏覽器管理。
 
-Windows x64 可以喺專案根目錄用 `& ./tools/package-windows.ps1` 建置便攜版，預設輸出 `dist/asu-editor-windows-amd64.zip`。腳本會先喺專案嘅 `plugins/opencc/windows-amd64/` 安裝所需嘅 OpenCC，再複製到發行包嘅 `plugins/`。加 `-IncludeLocalTools` 可一併打包 `sort`、`diff` 同 `ctags`。用 `-Destination` 可以指定另一個 ZIP 路徑。[Windows 打包腳本](tools/package-windows.ps1)
+Windows x64 可以喺專案根目錄用 `& ./tools/package-windows.ps1` 建置便攜版，預設輸出 `dist/asu-editor-windows-amd64.zip`，內置 OpenCC、GNU sort、GNU diff 同 ctags。需要輕量版可以用 `-Minimal` 只包 OpenCC 執行檔。用 `-Destination` 可以指定另一個 ZIP 路徑。[Windows 打包腳本](tools/package-windows.ps1)
 
 新 Macro 由內嵌編輯器提供，錄製記錄存喺瀏覽器。原始碼嘅 `macro/` 保留舊 EverEdit 腳本和參考資料。
 

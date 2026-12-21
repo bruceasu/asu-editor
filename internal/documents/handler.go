@@ -232,7 +232,7 @@ func (api *fileAPI) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.URL.Path == "/api/text-tools" {
-		serveNativeTextTool(w, r)
+		api.serveNativeTextTool(w, r)
 		return
 	}
 	if r.URL.Path == "/api/plugins/run" {

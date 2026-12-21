@@ -24,6 +24,7 @@ type nativeToolRequest struct {
 	Text     string `json:"text"`
 	Baseline string `json:"baseline"`
 	Option   string `json:"option"`
+	Grant    string `json:"grant"`
 }
 
 type sourceSymbol struct {
@@ -32,10 +33,23 @@ type sourceSymbol struct {
 	Line int    `json:"line"`
 }
 
-func serveNativeTextTool(w http.ResponseWriter, r *http.Request) {
+func (api *fileAPI) serveNativeTextTool(w http.ResponseWriter, r *http.Request) {
 	var req nativeToolRequest
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 12*maxDocumentBytes+1024)).Decode(&req); err != nil {
 		apiError(w, http.StatusBadRequest, err)
+		return
+	}
+	if req.Action == "git-head" {
+		path, err := api.resolve(req.Grant)
+		if err == nil {
+			var result any
+			result, err = gitHeadDocument(r.Context(), path)
+			if err == nil {
+				jsonResponse(w, http.StatusOK, result)
+				return
+			}
+		}
+		apiError(w, http.StatusUnprocessableEntity, err)
 		return
 	}
 	result, err := runNativeTextTool(r.Context(), req)

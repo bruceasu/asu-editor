@@ -16,7 +16,7 @@
 ## 開發與重新建置
 
 1. 在專案根目錄執行 `go run ./cmd/asu-editor`。網頁資產在 Go 程式啟動時嵌入；修改 `public/` 後要停止並重新執行，然後重新整理視窗。
-2. Windows 可執行 `& ./tools/package-windows.ps1 -IncludeLocalTools` 生成 ZIP。Linux 可執行 `sh tools/package-linux.sh amd64` 或 `sh tools/package-linux.sh arm64` 生成 `.tar.gz`。打包腳本會重新壓縮網頁資產，輸出到 `dist/`。目標已存在時請指定新的輸出位置。
+2. Windows 可執行 `& ./tools/package-windows.ps1` 生成 ZIP。Linux 可執行 `sh tools/package-linux.sh amd64` 或 `sh tools/package-linux.sh arm64` 生成 `.tar.gz`。打包腳本會重新壓縮網頁資產，輸出到 `dist/`。目標已存在時請指定新的輸出位置。
 3. 若手動使用 `-tags compressed` 建置，修改 `public/` 或 `languages/` 後要先執行 `go run ./tools/pack-assets` 更新 `public-assets.zip`。一般 `go run` 無須執行此步。
 4. Windows 可攜套件要保留 `asu-editor.exe` 同層的 `plugins/`；Linux 解壓後亦要保留同層 `plugins/`。插件尋找方式見下方。
 

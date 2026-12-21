@@ -506,6 +506,17 @@
 "複製範本" = "Copy template"
 "範本已複製。" = "Template copied."
 
+"比較方式" = "View"
+"左右並排" = "Side by side"
+"統一差異" = "Unified diff"
+"Git HEAD 版本" = "Git HEAD version"
+"將呢段套用到目前文件" = "Apply this change to the current document"
+"目前文件已變更，請重新比較。" = "The current document changed. Compare it again."
+"開多一份文件，或者先儲存目前文件。" = "Open another document or save the current document first."
+"Git is unavailable; install it and put it on PATH" = "Git is unavailable. Install it and put it on PATH."
+"Could not find a Git repository for this file" = "Could not find a Git repository for this file."
+"This file has no version in Git HEAD" = "This file has no version in Git HEAD."
+
 [source]
 
 

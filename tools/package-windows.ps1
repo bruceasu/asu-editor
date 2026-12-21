@@ -3,7 +3,8 @@ param(
     [string] $OpenCCArchive,
     [switch] $IncludeLocalTools,
     [ValidatePattern('^[A-Za-z0-9][A-Za-z0-9.+-]*$')]
-    [string] $Version
+    [string] $Version,
+    [switch] $Minimal
 )
 
 $ErrorActionPreference = 'Stop'
@@ -74,7 +75,7 @@ foreach ($asuVariable in 'GOOS', 'GOARCH', 'CGO_ENABLED') {
 try {
     Install-OpenCC
     $asuPluginIds = @('opencc')
-    if ($IncludeLocalTools) { $asuPluginIds += 'sort', 'diff', 'ctags' }
+    if (-not $Minimal -or $IncludeLocalTools) { $asuPluginIds += 'sort', 'diff', 'ctags' }
     $asuPackagePlugins = Join-Path $asuStage 'plugins'
     [void][IO.Directory]::CreateDirectory($asuPackagePlugins)
     foreach ($asuID in $asuPluginIds) {

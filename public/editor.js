@@ -62,13 +62,14 @@
   let sourceLoading;
   let activeLanguage = 'markdown';
   let activation = 0;
-  const languageLabels = {markdown:'Markdown', text:'Plain text', cpp:'C / C++', java:'Java', python:'Python', javascript:'JavaScript', typescript:'TypeScript', jsx:'JSX', tsx:'TSX', sql:'SQL'};
+  const languageLabels = {markdown:'Markdown', text:'Plain text', cpp:'C / C++', java:'Java', python:'Python', javascript:'JavaScript', typescript:'TypeScript', jsx:'JSX', tsx:'TSX', sql:'SQL', json:'JSON'};
   const fileLanguages = new Map([
     ...['md','markdown','mdown','mkd'].map(ext => [ext, 'markdown']),
     ...['c','cc','cpp','cxx','c++','h','hh','hpp','hxx'].map(ext => [ext, 'cpp']),
     ...['js','mjs','cjs'].map(ext => [ext, 'javascript']),
     ...['ts','mts','cts'].map(ext => [ext, 'typescript']),
     ['java','java'], ['py','python'], ['pyw','python'], ['pyi','python'], ['jsx','jsx'], ['tsx','tsx'], ['sql','sql'],
+    ['json','json'], ['mongo','json'],
   ]);
   const sourcePanel = document.createElement('div');
   sourcePanel.className = 'source-editor-panel';
@@ -932,42 +933,98 @@
   function mountDocumentDiff() {
     const dialog = byId('diff-dialog'), baseline = byId('diff-baseline');
     const compare = byId('diff-compare'), result = byId('diff-result'), info = byId('diff-status');
-    let current;
+    const mode = byId('diff-mode'), split = byId('diff-split'), merge = byId('diff-merge');
+    const leftLabel = byId('diff-left-label'), rightLabel = byId('diff-right-label');
+    let current, view;
     let generation = 0;
+    function clearResult() {
+      view?.destroy();
+      view = undefined;
+      split.hidden = result.hidden = true;
+      result.textContent = '';
+    }
+    function showStatus(different) {
+      info.textContent = different ? t('文件有差異。') : t('文件內容相同。');
+    }
+    function resetComparison() {
+      generation++;
+      clearResult();
+      info.textContent = '';
+      compare.disabled = !baseline.options.length;
+    }
     byId('open-diff').onclick = () => {
       captureDocument();
-      current = {...activeDocument};
+      current = activeDocument;
       const targets = documents.filter(doc => doc.id !== current.id).map(doc => new Option(doc.name, String(doc.id)));
-      if (current.grant) targets.unshift(new Option(t('目前文件嘅磁碟版本'), 'disk'));
+      if (current.grant) targets.unshift(
+        new Option(t('目前文件嘅磁碟版本'), 'disk'),
+        new Option(t('Git HEAD 版本'), 'git-head'),
+      );
       baseline.replaceChildren(...targets);
       byId('diff-current').textContent = t('目前文件：{name}', {name:current.name});
-      info.textContent = '';
-      result.hidden = true;
-      compare.disabled = !targets.length;
+      resetComparison();
+      if (!targets.length) info.textContent = t('開多一份文件，或者先儲存目前文件。');
       dialog.showModal();
     };
+    baseline.onchange = mode.onchange = resetComparison;
     byId('diff-close').onclick = () => dialog.close();
-    dialog.addEventListener('close', () => { generation++; });
+    dialog.addEventListener('close', resetComparison);
     dialog.querySelector('form').onsubmit = async event => {
       event.preventDefault();
       if (compare.disabled) return;
       const request = ++generation;
       const doc = current;
+      const target = baseline.value;
+      const label = baseline.selectedOptions[0].textContent;
+      const format = mode.value;
+      captureDocument();
       compare.disabled = true;
-      result.hidden = true;
+      clearResult();
       info.textContent = t('比較緊…');
       try {
-        const other = baseline.value === 'disk'
-          ? await fileRequest('reopen', {grant:doc.grant, encoding:doc.savedEncoding})
-          : documents.find(item => String(item.id) === baseline.value);
+        let other;
+        if (target === 'disk') other = await fileRequest('reopen', {grant:doc.grant, encoding:doc.savedEncoding});
+        else if (target === 'git-head') other = await nativeTextTool({action:'git-head', grant:doc.grant});
+        else other = documents.find(item => String(item.id) === target);
         if (!other) throw Error(t('比較基準已無法取得。'));
-        const data = await nativeTextTool({action:'diff', baseline:other.markdown, text:doc.markdown});
         if (!dialog.open || generation !== request) return;
-        info.textContent = data.different ? t('文件有差異。') : t('文件內容相同。');
-        result.textContent = data.text;
-        result.hidden = !data.different;
+        const original = other.markdown.replace(/\r\n?/g, '\n');
+        if (format === 'unified') {
+          const data = await nativeTextTool({action:'diff', baseline:original, text:doc.markdown});
+          if (!dialog.open || generation !== request) return;
+          showStatus(data.different);
+          result.textContent = data.text;
+          result.hidden = !data.different;
+          return;
+        }
+        await window.aiwMarkdown.loadSourceEditor();
+        if (!dialog.open || generation !== request) return;
+        leftLabel.textContent = label;
+        rightLabel.textContent = doc.name;
+        split.hidden = false;
+        view = window.asuSourceEditor.mountDiff(merge, {
+          baseline:original, current:doc.markdown, language:languageFor(doc),
+          baselineLabel:label, currentLabel:doc.name, applyLabel:t('將呢段套用到目前文件'),
+          apply(before, changes, after) {
+            if (activeDocument !== doc || editor.getMarkdown() !== before) {
+              queueMicrotask(() => {
+                if (!dialog.open || generation !== request) return;
+                clearResult();
+                info.textContent = t('目前文件已變更，請重新比較。');
+              });
+              return;
+            }
+            editor.getCodeMirror().dispatch({changes, userEvent:'input.diff'});
+            storeDraft();
+            showStatus(original !== after);
+          },
+        });
+        showStatus(original !== doc.markdown);
       } catch (error) {
-        if (dialog.open && generation === request) info.textContent = error.message;
+        if (dialog.open && generation === request) {
+          clearResult();
+          info.textContent = t(error.message);
+        }
       } finally {
         if (dialog.open && generation === request) compare.disabled = false;
       }

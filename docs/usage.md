@@ -65,7 +65,7 @@ SELECT id, name FROM asu_demo ORDER BY id;
 
 ### 設定外部插件
 
-面板嘅「查詢範例」提供新增、查詢、更新同刪除嘅範本。要睇 SQL 寫入影響列數，可以喺查詢頭加 `@mode affected`。Redis 每次執行一條命令，亦可輸入 `["SET","asu:demo","Hello Redis"]`。MongoDB 可以用 `find`、`insert`、`update`、`delete` 同 `aggregate` 等 Extended JSON 命令。
+面板嘅「查詢範例」提供新增、查詢、更新同刪除嘅範本。要睇 SQL 寫入影響列數，可以喺查詢頭加 `@mode affected`。Redis 每次執行一條命令，亦可輸入 `["SET","asu:demo","Hello Redis"]`。MongoDB 可以用 `find`、`insert`、`update`、`delete` 同 `aggregate` 等 Extended JSON 命令。`.mongo` 文件會用 JSON 語法高亮，文件頭嘅 `//` 指令會以註釋顯示。
 
 每次執行都會開一個獨立客戶端程序。每次最多保留 1,000 列，同時受欄數、資料量同 30 秒執行時間限制。大量資料可以喺查詢加 `LIMIT` 或者縮窄條件。
 
@@ -217,13 +217,15 @@ PowerShell 7 同 5.1 可用 `["-NoLogo"]` 收起啟動畫面。想用乾淨嘅 P
 
 Linux 發行包預設包含 OpenCC、GNU sort、GNU diff、Universal Ctags 及所需執行時函式庫，支援 amd64 和 arm64。首次執行 `sh tools/package-linux.sh amd64` 或 `sh tools/package-linux.sh arm64` 時會下載並核對固定版本的 Alpine Linux 套件，快取於 `plugins/.linux-cache/`。解壓後請保留與 `asu-editor` 同層的 `plugins/` 資料夾；插件不可用時仍可使用系統 `PATH` 中的相容工具。
 
-加 `-IncludeLocalTools` 會由專案嘅 `plugins/sort/`、`plugins/diff/` 同 `plugins/ctags/` 複製 Windows 工具到 ZIP。想將兩個版本分開保存，可以用 `-Destination dist/asu-editor-windows-amd64-tools.zip` 指定另一個輸出檔。插件欠缺時，會再搵 `PATH` 上嘅相容工具。Windows 系統自帶嘅 `sort.exe` 用另一套參數，排序功能需要 GNU sort。
+Windows ZIP 預設內置 OpenCC、GNU sort、GNU diff 同 ctags。用 `-Minimal -Destination dist/asu-editor-windows-amd64-minimal.zip` 可以打包只附 OpenCC 執行檔嘅輕量版。插件欠缺時，會再搵 `PATH` 上嘅相容工具。排序功能需要 GNU sort。
 
 | 指令 | 用法 |
 | --- | --- |
 | **按行排序** | 喺「工具 → 文字工具 → 按行排序」，或者用 `Ctrl+Shift+P` 搜尋「按行排序」或 `sort`。有選取時排序所選文字，想排序完整行就先選取整行。冇選取時排序目前文件。支援升序、降序、升序及移除重複行，同埋按行首數值排序。可以錄入 Macro。 |
-| **比較文件** | 喺「工具 → 比較文件」選另一個開啟嘅分頁，或者選目前文件嘅磁碟版本。視窗會顯示 unified diff，方便檢查新增同移除嘅行。 |
+| **比較文件** | 喺「工具 → 比較文件」揀另一個分頁、磁碟版本或者 Git HEAD。預設左右並排，會標出行內改動。可以切換做 GNU diff 嘅統一差異。 |
 | **掃描程式碼符號** | 開啟支援的原始碼文件時會在背景自動掃描，右側大綱列出 ctags 回傳的符號，撳一下就跳到對應行。自動掃描限於 1 MiB 以內的文件；較大的文件及編輯後的內容可用「檢視 → 掃描程式碼符號」手動更新。TypeScript／TSX 需要支援 TypeScript 嘅 ctags，例如 Universal Ctags。 |
+
+左右並排時，左邊係比較基準，右邊係目前分頁，會包括未儲存嘅改動。撳中間嘅箭嘴可以將嗰段基準套用到目前分頁，可以用「復原」撤銷，儲存時先寫入檔案。要同 Git HEAD 比較，請將 `git` 加入 `PATH`，並喺編輯器開啟一份已提交嘅文件。Git HEAD 係目前 checkout 嘅 commit。
 
 ## AI 翻譯
 
