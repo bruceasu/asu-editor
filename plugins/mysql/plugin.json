@@ -1,9 +1,42 @@
 {
   "schema": 1,
   "id": "mysql",
+  "protocol": "asu-plugin-v1",
+  "adapter": true,
+  "commands": [
+    {
+      "id": "query",
+      "label": "MySQL 查詢…",
+      "menu": "palette",
+      "workflow": "database",
+      "input": "query",
+      "result": "table",
+      "driver": "mysql",
+      "schemes": [
+        "mysql"
+      ],
+      "query": {
+        "label": "MySQL",
+        "address": "mysql://user@localhost:3306/mydb",
+        "extension": "sql",
+        "comment": "--",
+        "examples": {
+          "建立表格": "CREATE TABLE IF NOT EXISTS asu_demo (id INTEGER PRIMARY KEY, name VARCHAR(100));",
+          "新增資料": "INSERT INTO asu_demo (id, name) VALUES (1, 'Ada');",
+          "查詢資料": "SELECT id, name FROM asu_demo ORDER BY id;",
+          "更新資料": "UPDATE asu_demo SET name = 'Grace' WHERE id = 1;",
+          "刪除資料": "DELETE FROM asu_demo WHERE id = 1;"
+        },
+        "affected": true
+      }
+    }
+  ],
   "platforms": {
-    "windows-amd64": {"executable": "windows-amd64/mysql.exe"},
-    "linux-amd64": {"executable": "linux-amd64/mysql"},
-    "linux-arm64": {"executable": "linux-arm64/mysql"}
+    "windows-amd64": {
+      "executable": "windows-amd64/mysql.exe"
+    },
+    "linux-amd64": {
+      "executable": "linux-amd64/mysql"
+    }
   }
 }

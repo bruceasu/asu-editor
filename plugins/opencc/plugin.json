@@ -1,12 +1,36 @@
 {
   "schema": 1,
   "id": "opencc",
+  "protocol": "asu-plugin-v1",
+  "adapter": true,
+  "commands": [
+    {
+      "id": "convert",
+      "label": "簡繁轉換（OpenCC）",
+      "menu": "text-tools",
+      "workflow": "text",
+      "input": "text",
+      "result": "text",
+      "optionLabel": "轉換方式",
+      "defaultOption": "s2t",
+      "options": {
+        "s2t": "簡體 → 繁體",
+        "t2s": "繁體 → 簡體",
+        "s2hk": "簡體 → 香港繁體",
+        "s2tw": "簡體 → 臺灣正體",
+        "s2twp": "簡體 → 臺灣正體及慣用詞"
+      },
+      "binding": "opencc"
+    }
+  ],
   "platforms": {
     "windows-amd64": {
       "executable": "windows-amd64/bin/opencc.exe",
       "configDir": "windows-amd64/share/opencc"
     },
-    "linux-amd64": {"executable": "linux-amd64/opencc", "configDir": "linux-amd64/share/opencc"},
-    "linux-arm64": {"executable": "linux-arm64/opencc", "configDir": "linux-arm64/share/opencc"}
+    "linux-amd64": {
+      "executable": "linux-amd64/opencc",
+      "configDir": "linux-amd64/share/opencc"
+    }
   }
 }

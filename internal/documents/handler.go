@@ -190,6 +190,10 @@ func (api *fileAPI) serve(w http.ResponseWriter, r *http.Request) {
 		api.listTextPlugins(w)
 		return
 	}
+	if r.Method == http.MethodGet && r.URL.Path == "/api/plugin-commands" {
+		jsonResponse(w, http.StatusOK, commandRegistry.Commands())
+		return
+	}
 	if r.URL.Path == "/api/terminal/profiles" && (r.Method == http.MethodGet || r.Method == http.MethodPost) {
 		api.serveTerminalProfiles(w, r)
 		return
@@ -237,7 +241,7 @@ func (api *fileAPI) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.URL.Path == "/api/opencc" {
-		serveOpenCC(w, r)
+		api.serveOpenCC(w, r)
 		return
 	}
 	if r.URL.Path == "/api/text-tools" {
@@ -246,6 +250,10 @@ func (api *fileAPI) serve(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.URL.Path == "/api/plugins/run" {
 		api.runTextPlugin(w, r)
+		return
+	}
+	if r.URL.Path == "/api/plugin-commands/run" {
+		api.servePluginCommand(w, r)
 		return
 	}
 	if r.URL.Path == "/api/terminal/sessions" {

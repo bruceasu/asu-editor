@@ -14,6 +14,19 @@ import (
 	"asu-editor/internal/textencoding"
 )
 
+func TestMain(m *testing.M) {
+	if os.Getenv("ASU_TEST_EXTERNAL_PLUGIN") == "1" && len(os.Args) == 1 {
+		os.Exit(runTestExternalPlugin())
+	}
+	if len(os.Args) == 2 && os.Args[1] == "--plugin-worker" {
+		if ServePluginWorker(os.Stdin, os.Stdout) != nil {
+			os.Exit(1)
+		}
+		os.Exit(0)
+	}
+	os.Exit(m.Run())
+}
+
 func TestGitHeadComparison(t *testing.T) {
 	git, err := exec.LookPath("git")
 	if err != nil {

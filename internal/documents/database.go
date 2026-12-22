@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"asu-editor/internal/database"
+	"asu-editor/internal/plugins"
 
 	"github.com/pelletier/go-toml/v2"
 )
@@ -73,7 +74,7 @@ func (api *fileAPI) serveDatabase(w http.ResponseWriter, r *http.Request) {
 		}
 		list := make([]databaseProfileInfo, 0, len(config.Connections))
 		for id, profile := range config.Connections {
-			if !database.Supports(profile.Kind) {
+			if _, available := queryPlugin(profile.Connection); !available {
 				continue
 			}
 			label := profile.Label
@@ -171,10 +172,32 @@ func (api *fileAPI) profileConnection(id string) (database.Connection, error) {
 }
 
 func (api *fileAPI) runDatabase(ctx context.Context, conn database.Connection, statement string, affected bool) (database.Result, error) {
-	config, err := readDatabaseSettings(api.userConfigPath)
-	if err != nil {
-		return database.Result{}, err
+	var result database.Result
+	command, ok := queryPlugin(conn)
+	if !ok {
+		return result, errors.New("no plugin registered for this database type")
 	}
-	runner := database.Runner{Clients: config.Clients, Configure: configureToolProcess}
-	return runner.Run(ctx, conn, statement, affected)
+	conn.Kind = command.Driver
+	payload := databasePluginInput{Connection: conn, Statement: statement, Affected: affected}
+	reply, cleanup, _, err := api.pluginCommand(ctx, command.Plugin, command.ID, payload, "")
+	if err != nil {
+		return result, err
+	}
+	defer cleanup()
+	err = json.Unmarshal(reply.Data, &result)
+	return result, err
+}
+
+func queryPlugin(conn database.Connection) (plugins.Command, bool) {
+	scheme, _, hasScheme := strings.Cut(strings.TrimSpace(conn.Address), "://")
+	for _, command := range commandRegistry.Commands() {
+		if command.Workflow != "database" {
+			continue
+		}
+		if conn.Kind != "" && command.Driver == conn.Kind ||
+			conn.Kind == "" && hasScheme && slices.Contains(command.Schemes, strings.ToLower(scheme)) {
+			return command, true
+		}
+	}
+	return plugins.Command{}, false
 }

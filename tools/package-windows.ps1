@@ -97,7 +97,7 @@ try {
         Copy-Item -LiteralPath $asuManifest -Destination $asuPluginOutput
         Copy-Item -LiteralPath (Join-Path $asuPlugin 'windows-amd64') -Destination $asuPluginOutput -Recurse
     }
-    foreach ($asuID in 'psql', 'mysql', 'sqlite3', 'redis-cli', 'mongosh') {
+    foreach ($asuID in 'psql', 'mysql', 'sqlite3', 'redis-cli', 'mongosh', 'git') {
         $asuPluginOutput = Join-Path $asuPackagePlugins $asuID
         [void][IO.Directory]::CreateDirectory($asuPluginOutput)
         Copy-Item -LiteralPath (Join-Path $asuPlugins "$asuID/plugin.json") -Destination $asuPluginOutput
@@ -147,6 +147,8 @@ try {
     try {
         go build -tags compressed -trimpath -ldflags $asuLinkFlags -o (Join-Path $asuStage 'asu-editor.exe') ./cmd/asu-editor
         if ($LASTEXITCODE -ne 0) { throw "Go build failed with exit code $LASTEXITCODE" }
+        go build -trimpath -ldflags '-s -w' -o (Join-Path $asuPackagePlugins 'asu-plugin-tool.exe') ./cmd/asu-plugin-tool
+        if ($LASTEXITCODE -ne 0) { throw "Plugin worker build failed with exit code $LASTEXITCODE" }
     } finally { Pop-Location }
 
     if ((Split-Path -Parent $asuWork) -ne $asuParent -or (Split-Path -Parent $asuDestination) -ne $asuParent) {

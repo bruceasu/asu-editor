@@ -1,9 +1,42 @@
 {
   "schema": 1,
   "id": "mongosh",
+  "protocol": "asu-plugin-v1",
+  "adapter": true,
+  "commands": [
+    {
+      "id": "query",
+      "label": "MongoDB 查詢…",
+      "menu": "palette",
+      "workflow": "database",
+      "input": "query",
+      "result": "table",
+      "driver": "mongo",
+      "schemes": [
+        "mongodb",
+        "mongodb+srv"
+      ],
+      "query": {
+        "label": "MongoDB",
+        "address": "mongodb://localhost:27017/mydb",
+        "extension": "mongo",
+        "comment": "//",
+        "examples": {
+          "新增資料": "db.asu_demo.insertOne({ _id: \"demo-1\", name: \"Ada\" })",
+          "查詢資料": "db.asu_demo.find({}).sort({ _id: 1 }).limit(100)",
+          "更新資料": "db.asu_demo.updateOne({ _id: \"demo-1\" }, { $set: { name: \"Grace\" } })",
+          "刪除資料": "db.asu_demo.deleteOne({ _id: \"demo-1\" })"
+        },
+        "database": true
+      }
+    }
+  ],
   "platforms": {
-    "windows-amd64": {"executable": "windows-amd64/mongosh.exe"},
-    "linux-amd64": {"executable": "linux-amd64/mongosh"},
-    "linux-arm64": {"executable": "linux-arm64/mongosh"}
+    "windows-amd64": {
+      "executable": "windows-amd64/mongosh.exe"
+    },
+    "linux-amd64": {
+      "executable": "linux-amd64/mongosh"
+    }
   }
 }

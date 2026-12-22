@@ -36,7 +36,7 @@
     <nav class="app-menu-bar" id="app-menu-bar" aria-label="主選單" inert>
       <details class="app-menu" name="editor-menu" id="document-menu">
         <summary>文件</summary>
-        <div class="app-menu-panel">
+        <div class="app-menu-panel" data-plugin-menu="file">
           <button id="new-document" type="button" disabled aria-keyshortcuts="Control+N"><span>新增</span><kbd>Ctrl+N</kbd></button>
           <button id="open-document" type="button" disabled aria-keyshortcuts="Control+O"><span>開啟…</span><kbd>Ctrl+O</kbd></button>
           <button id="quick-open" type="button" aria-haspopup="dialog" aria-controls="command-palette" aria-keyshortcuts="Control+E"><span>快速開啟…</span><kbd>Ctrl+E</kbd></button>
@@ -49,9 +49,6 @@
           <button id="save-elevated" type="button">以管理員權限儲存…</button>
           <button id="rename-document" type="button">重新命名…</button>
           <button id="download-document" type="button">下載副本</button>
-          <button id="export-markdown-html" type="button">匯出 Markdown 為 HTML…</button>
-          <button id="export-markdown-pdf" type="button">匯出 Markdown 為 PDF…</button>
-          <button id="export-markdown-docx" type="button">匯出 Markdown 為 Word…</button>
           <hr>
           <button id="reload-document" type="button">重新載入</button>
           <button id="reload-with-encoding" type="button">指定編碼重新載入…</button>
@@ -73,9 +70,8 @@
       </details>
       <details class="app-menu" name="editor-menu">
         <summary>檢視</summary>
-        <div class="app-menu-panel view-menu-panel">
+        <div class="app-menu-panel view-menu-panel" data-plugin-menu="view">
           <button class="menu-toggle" id="toggle-outline" type="button" aria-controls="editor-outline" aria-pressed="false"><span>標題大綱</span><kbd></kbd></button>
-          <button id="scan-source-outline" type="button" disabled>掃描程式碼符號</button>
           <hr>
           <button type="button" data-menu-mode="editOnly" aria-pressed="true">編輯模式</button>
           <button type="button" data-menu-mode="previewOnly" aria-pressed="false">預覽模式</button>
@@ -119,13 +115,12 @@
       </details>
       <details class="app-menu" name="editor-menu">
         <summary>工具</summary>
-        <div class="app-menu-panel">
+        <div class="app-menu-panel" data-plugin-menu="tools">
           <button id="open-text-tools" type="button" aria-haspopup="dialog">文字工具…</button>
           <button id="open-database" type="button" aria-haspopup="dialog" aria-controls="database-dialog">資料庫…</button>
           <button id="run-database-document" type="button"><span>執行文件查詢</span><kbd>Ctrl+Enter</kbd></button>
           <button id="open-ai-translation" type="button" aria-haspopup="dialog">AI 翻譯…</button>
           <button id="open-ai-writing" type="button" aria-controls="ai-writing-panel" aria-pressed="false">AI 寫作</button>
-          <button id="open-diff" type="button" aria-haspopup="dialog">比較文件…</button>
           <hr>
           <button id="macro-record" type="button">開始錄製 Macro</button>
           <button id="macro-stop" type="button" disabled>停止錄製</button>
@@ -503,13 +498,7 @@
       <div class="database-fields">
         <label id="database-profile-field" class="field" hidden>連線設定 <select id="database-profile"></select></label>
         <label class="field">資料庫類型
-          <select id="database-kind">
-            <option value="sqlite">SQLite</option>
-            <option value="postgres">PostgreSQL</option>
-            <option value="mysql">MySQL</option>
-            <option value="redis">Redis</option>
-            <option value="mongo">MongoDB</option>
-          </select>
+          <select id="database-kind"></select>
         </label>
         <label class="field database-address" id="database-address-field"><span id="database-address-label">連線網址</span>
           <input id="database-address" type="password" autocomplete="off" spellcheck="false" required>

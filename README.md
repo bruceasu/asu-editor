@@ -18,7 +18,6 @@
 
 - **Windows x64**：解壓 `asu-editor-windows-amd64.zip`，開啟 `asu-editor.exe`。
 - **Linux x64**：解壓 `asu-editor-linux-amd64.tar.gz`，喺終端執行 `./asu-editor`。
-- **Linux ARM64**：解壓 `asu-editor-linux-arm64.tar.gz`，喺終端執行 `./asu-editor`。
 
 Windows 同 Linux 會先嘗試用 Chrome、Chromium、Edge 或 Brave 開啟 App 視窗，之後用系統預設瀏覽器。可用 `--browser` 直接開預設瀏覽器，或者用 `--no-browser` 只啟動伺服器。亦可以手動開啟終端顯示嘅網址，預設係 `http://127.0.0.1:4173`。
 
@@ -41,13 +40,15 @@ Windows x64 可以喺專案根目錄用 `& ./tools/package-windows.ps1` 建置�
 
 新 Macro 由內嵌編輯器提供，錄製記錄存喺瀏覽器。原始碼嘅 `macro/` 保留舊 EverEdit 腳本和參考資料。
 
-Linux 發行包可以用 `sh tools/package-linux.sh amd64` 或 `sh tools/package-linux.sh arm64` 生成，包含 OpenCC、GNU sort、GNU diff 同 Universal Ctags，以及其 Linux 執行時依賴。首次打包會下載並校驗固定版本的 Alpine Linux 套件，下載檔會快取喺 `plugins/.linux-cache/`；之後可使用已驗證快取離線打包。兩個平台嘅發行包都附有 `docs/usage.md`、`docs/ChangeLog`、`config.example.toml`、`COPYRIGHT.md` 同 `licenses/`。Windows 用 `-Version`、Linux 用 `ASU_EDITOR_VERSION` 指定 About 顯示嘅發行版本。用戶亦可以喺「說明 → 關於 ASU Editor」查看或下載相關文件。
+Linux amd64 發行包可以用 `sh tools/package-linux.sh amd64` 生成，包含 OpenCC、GNU sort、GNU diff 同 Universal Ctags，以及其 Linux 執行時依賴。首次打包會下載並校驗固定版本嘅 Alpine Linux 套件，下載檔會快取喺 `plugins/.linux-cache/`，之後可使用已驗證嘅快取離線打包。兩個平台嘅發行包都附有 `docs/usage.md`、`docs/ChangeLog`、`config.example.toml`、`COPYRIGHT.md` 同 `licenses/`。Windows 用 `-Version`、Linux 用 `ASU_EDITOR_VERSION` 指定「關於」顯示嘅發行版本。用戶亦可以喺「說明 → 關於 ASU Editor」查看或下載相關文件。
 
 ## 從原始碼啟動
 
 用 Go 1.22 或更新版本喺專案目錄執行 `go run ./cmd/asu-editor`。改完 `public/` 後，重新執行便會嵌入資產。要建置執行檔，用 `go build -trimpath -o asu-editor ./cmd/asu-editor`，Windows 輸出檔名用 `asu-editor.exe`。跨平台建置時設定目標 `GOOS`、`GOARCH` 同 `CGO_ENABLED=0`。
 
 Windows 如需建置不顯示命令列視窗的執行檔，可使用 `go build -trimpath -ldflags "-H=windowsgui" -o asu-editor.exe ./cmd/asu-editor`。
+
+Windows AMD64 同 ARM64 建置會將 App 圖標嵌入 EXE。更新 [原始 ICO](docs/branding/asu-editor.ico) 後，喺專案根目錄執行 `go generate ./cmd/asu-editor` 重新產生 Windows 資源檔，再編譯。
 
 發行包腳本會自動壓縮內嵌網頁資源同語言檔。自行建置壓縮版時，先在專案根目錄執行 `go run ./tools/pack-assets`，再執行 `go build -tags compressed -trimpath -ldflags "-s -w -H=windowsgui" -o asu-editor.exe ./cmd/asu-editor`（Linux 移除 `-H=windowsgui`）。修改 `public/` 或 `languages/` 後要重新執行資源打包命令。一般 `go run` 和未加 `compressed` 標籤的建置仍會直接嵌入目前資源。
 

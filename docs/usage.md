@@ -5,7 +5,7 @@
 | 系統 | 操作 |
 | --- | --- |
 | Windows x64 | 解壓 `asu-editor-windows-amd64.zip`，開啟 `asu-editor.exe`。 |
-| Linux x64／ARM64 | 解壓相應嘅 `.tar.gz`，喺終端執行 `./asu-editor`。 |
+| Linux x64 | 解壓 `asu-editor-linux-amd64.tar.gz`，喺終端執行 `./asu-editor`。 |
 
 Windows 同 Linux 會先嘗試用已安裝嘅 Chrome、Chromium、Edge 或 Brave 開啟 App 視窗，之後用系統預設瀏覽器。關閉 Chromium App 視窗會結束本次編輯器同伺服器。
 
@@ -265,7 +265,7 @@ PowerShell 7 同 5.1 可用 `["-NoLogo"]` 收起啟動畫面。想用乾淨嘅 P
 
 第一次打包時，如果 `plugins/opencc/windows-amd64/` 缺少整個平台目錄，腳本會下載 OpenCC 1.4.2 Windows x64 portable ZIP，核對 SHA-256，再解壓到該目錄。亦可以用 `-OpenCCArchive <路徑>` 提供同一個 ZIP。之後打包會沿用該目錄。
 
-Linux 發行包預設包含 OpenCC、GNU sort、GNU diff、Universal Ctags 及所需執行時函式庫，支援 amd64 和 arm64。首次執行 `sh tools/package-linux.sh amd64` 或 `sh tools/package-linux.sh arm64` 時會下載並核對固定版本的 Alpine Linux 套件，快取於 `plugins/.linux-cache/`。解壓後請保留與 `asu-editor` 同層的 `plugins/` 資料夾；插件不可用時仍可使用系統 `PATH` 中的相容工具。
+Linux amd64 發行包預設包含 OpenCC、GNU sort、GNU diff、Universal Ctags 同所需執行時函式庫。首次執行 `sh tools/package-linux.sh amd64` 會下載並核對固定版本嘅 Alpine Linux 套件，快取喺 `plugins/.linux-cache/`。解壓後保留同 `asu-editor` 同層嘅 `plugins/` 資料夾。插件不可用時，可以用系統 `PATH` 上嘅相容工具。
 
 Windows ZIP 預設內置 OpenCC、GNU sort、GNU diff 同 ctags。用 `-Minimal -Destination dist/asu-editor-windows-amd64-minimal.zip` 可以打包只附 OpenCC 執行檔嘅輕量版。插件欠缺時，會再搵 `PATH` 上嘅相容工具。排序功能需要 GNU sort。
 

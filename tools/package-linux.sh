@@ -4,8 +4,8 @@ set -eu
 root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd -P)
 arch=${1:-amd64}
 case "$arch" in
-    amd64|arm64) ;;
-    *) printf 'Usage: sh tools/package-linux.sh [amd64|arm64] [output-directory]\n' >&2; exit 2 ;;
+    amd64) ;;
+    *) printf 'Usage: sh tools/package-linux.sh [amd64] [output-directory]\n' >&2; exit 2 ;;
 esac
 
 output=${2:-"$root/dist"}
@@ -40,7 +40,7 @@ mkdir -- "$package"
 cd -- "$root"
 GOOS= GOARCH= CGO_ENABLED= go run ./tools/pack-assets "$package/languages"
 GOOS= GOARCH= CGO_ENABLED= go run ./tools/linux-plugins "$arch" "$package/plugins"
-for client in psql mysql sqlite3 redis-cli mongosh; do
+for client in psql mysql sqlite3 redis-cli mongosh git; do
     mkdir -p -- "$package/plugins/$client"
     cp -- "plugins/$client/plugin.json" "$package/plugins/$client/"
 done
@@ -55,7 +55,9 @@ else
     printf 'mermaid-tools/go source is unavailable. The package uses an installed md2html for export.\n' >&2
 fi
 GOOS=linux GOARCH="$arch" CGO_ENABLED=0 go build -tags compressed -trimpath -ldflags "$flags" -o "$package/asu-editor" ./cmd/asu-editor
+GOOS=linux GOARCH="$arch" CGO_ENABLED=0 go build -trimpath -ldflags '-s -w' -o "$package/plugins/asu-plugin-tool" ./cmd/asu-plugin-tool
 chmod 755 "$package/asu-editor"
+chmod 755 "$package/plugins/asu-plugin-tool"
 cp -R -- config.example.toml COPYRIGHT.md README.md docs licenses "$package/"
 GOOS= GOARCH= CGO_ENABLED= go run ./tools/pack-linux-archive "$package" "$stage/$name.tar.gz"
 

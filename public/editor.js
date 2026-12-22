@@ -118,6 +118,9 @@
   let macros;
   let writer;
   let fileOperation = false;
+  let pluginCommands = [];
+  const pluginButtons = new Map();
+  const palettePluginCommands = [];
   let browserOpenEncoding = 'auto';
   let nextDocumentId = 1;
   let activeDocument;
@@ -311,15 +314,15 @@
     scanSourceOutline(false);
   }
 
-  async function scanSourceOutline(manual = true) {
+  async function scanSourceOutline(manual = true, command = pluginCommands.find(item => item.workflow === 'outline')) {
     const language = symbolLanguage();
-    if (!language || scanningSymbols) return;
+    if (!language || scanningSymbols || !command) return;
     const doc = activeDocument;
     const text = editor.getMarkdown();
     scanningSymbols = true;
-    byId('scan-source-outline').disabled = true;
+    updatePluginControls();
     try {
-      const data = await nativeTextTool({action:'symbols', text, option:language});
+      const data = await runPluginCommand(command, {text, name:doc.name, language});
       if (activeDocument !== doc || editor.getMarkdown() !== text || symbolLanguage() !== language) {
         if (manual) throw Error(t('文件已修改或切換，請重新掃描。'));
         return;
@@ -335,15 +338,13 @@
     }
     finally {
       scanningSymbols = false;
-      byId('scan-source-outline').disabled = !symbolLanguage();
+      updatePluginControls();
       if (queuedSymbolScan) {
         queuedSymbolScan = false;
         scanSourceOutlineAutomatically();
       }
     }
   }
-
-  byId('scan-source-outline').onclick = () => scanSourceOutline();
 
   function applyTheme() {
     document.documentElement.dataset.editorTheme = theme.value;
@@ -926,8 +927,15 @@
     }
   };
 
-  async function nativeTextTool(payload) {
-    return (await requestAPI('text-tools', payload, true)).json();
+  async function runPluginCommand(command, input, grant) {
+    const response = await requestAPI('plugin-commands/run', {
+      plugin:command.plugin, command:command.id, input, grant,
+    }, true);
+    if (command.result === 'file') {
+      const name = decodeURIComponent(response.headers.get('X-ASU-Filename') || 'export');
+      return {name, blob:await response.blob()};
+    }
+    return (await response.json()).data;
   }
 
   function mountDocumentDiff() {
@@ -935,7 +943,7 @@
     const compare = byId('diff-compare'), result = byId('diff-result'), info = byId('diff-status');
     const mode = byId('diff-mode'), split = byId('diff-split'), merge = byId('diff-merge');
     const leftLabel = byId('diff-left-label'), rightLabel = byId('diff-right-label');
-    let current, view;
+    let current, view, comparison;
     let generation = 0;
     function clearResult() {
       view?.destroy();
@@ -952,20 +960,21 @@
       info.textContent = '';
       compare.disabled = !baseline.options.length;
     }
-    byId('open-diff').onclick = () => {
+    function openComparison(command) {
+      comparison = command;
       captureDocument();
       current = activeDocument;
       const targets = documents.filter(doc => doc.id !== current.id).map(doc => new Option(doc.name, String(doc.id)));
       if (current.grant) targets.unshift(
         new Option(t('目前文件嘅磁碟版本'), 'disk'),
-        new Option(t('Git HEAD 版本'), 'git-head'),
+        ...baselinePlugins().map(item => new Option(t(item.label), pluginBinding(item))),
       );
       baseline.replaceChildren(...targets);
       byId('diff-current').textContent = t('目前文件：{name}', {name:current.name});
       resetComparison();
       if (!targets.length) info.textContent = t('開多一份文件，或者先儲存目前文件。');
       dialog.showModal();
-    };
+    }
     baseline.onchange = mode.onchange = resetComparison;
     byId('diff-close').onclick = () => dialog.close();
     dialog.addEventListener('close', resetComparison);
@@ -983,14 +992,15 @@
       info.textContent = t('比較緊…');
       try {
         let other;
+        const source = baselinePlugins().find(item => pluginBinding(item) === target);
         if (target === 'disk') other = await fileRequest('reopen', {grant:doc.grant, encoding:doc.savedEncoding});
-        else if (target === 'git-head') other = await nativeTextTool({action:'git-head', grant:doc.grant});
+        else if (source) other = await runPluginCommand(source, {}, doc.grant);
         else other = documents.find(item => String(item.id) === target);
         if (!other) throw Error(t('比較基準已無法取得。'));
         if (!dialog.open || generation !== request) return;
         const original = other.markdown.replace(/\r\n?/g, '\n');
         if (format === 'unified') {
-          const data = await nativeTextTool({action:'diff', baseline:original, text:doc.markdown});
+          const data = await runPluginCommand(comparison, {baseline:original, text:doc.markdown});
           if (!dialog.open || generation !== request) return;
           showStatus(data.different);
           result.textContent = data.text;
@@ -1029,6 +1039,7 @@
         if (dialog.open && generation === request) compare.disabled = false;
       }
     };
+    return openComparison;
   }
 
   async function inspectFileFeatures() {
@@ -1058,18 +1069,11 @@
     interfaceLanguage.disabled = fileOperation;
     reload.disabled = reloadWithEncoding.disabled = fileOperation || !canReload;
     saveAs.disabled = byId('download-document').disabled = fileOperation;
-    for (const format of ['html', 'pdf', 'docx']) {
-      const button = byId('export-markdown-' + format);
-      const ready = apiFeatures?.markdownExport && (format !== 'docx' || apiFeatures.docxExport);
-      button.disabled = fileOperation || !doc || languageFor(doc) !== 'markdown' || !ready;
-      button.title = ready ? '' : t('未搵到所需嘅匯出工具。');
-    }
+    updatePluginControls();
     elevatedSave.hidden = !apiFeatures?.elevated;
     elevatedSave.disabled = fileOperation;
     save.firstElementChild.textContent = apiFeatures?.native || (doc?.grant && apiFeatures) ? t('儲存') : t('下載 .md');
     byId('next-document').disabled = byId('previous-document').disabled = documents.length < 2;
-    byId('scan-source-outline').disabled = scanningSymbols || !symbolLanguage();
-    byId('open-diff').disabled = !doc?.grant && documents.length < 2;
     workspacePanel?.updateControls();
   }
 
@@ -1361,18 +1365,81 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  function exportMarkdown(format) {
+  function pluginBinding(command) {
+    return command.binding || 'plugin:' + command.plugin + ':' + command.id;
+  }
+
+  function baselinePlugins() {
+    return pluginCommands.filter(command => command.workflow === 'context' && command.result === 'document');
+  }
+
+  function pluginEnabled(command) {
+    const doc = activeDocument;
+    if (fileOperation || !doc || command.language && command.language !== languageFor(doc)) return false;
+    if (command.workflow === 'outline') return !scanningSymbols && Boolean(symbolLanguage());
+    if (command.workflow === 'compare') return Boolean(doc.grant || documents.length > 1);
+    return true;
+  }
+
+  function updatePluginControls() {
+    for (const [button, command] of pluginButtons) button.disabled = !pluginEnabled(command);
+  }
+
+  function mountPluginMenus({openComparison, databasePanel}) {
+    for (const command of pluginCommands) {
+      const {menu, workflow} = command;
+      if (!menu || menu === 'text-tools') continue;
+      const id = pluginBinding(command);
+      const label = t(command.label);
+      const run = () => {
+        if (!pluginEnabled(command)) return;
+        if (workflow === 'compare') openComparison(command);
+        else if (workflow === 'outline') scanSourceOutline(true, command);
+        else if (workflow === 'database') databasePanel.open(command.driver);
+        else if (workflow === 'text') macros.commands(true).find(entry => entry.id === 'text-tool.' + id)?.run();
+        else executeDocumentPlugin(command);
+      };
+      if (menu === 'palette') {
+        if (workflow === 'text') continue;
+        palettePluginCommands.push({id, label, category:t('工具'), command, run});
+        continue;
+      }
+      const panel = [...menuBar.querySelectorAll('[data-plugin-menu]')].find(item => item.dataset.pluginMenu === menu);
+      if (!panel || byId(id)) continue;
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.id = id;
+      button.textContent = label;
+      button.onclick = () => {
+        closeAppMenu(button.closest('.app-menu'));
+        run();
+      };
+      pluginButtons.set(button, command);
+      panel.append(button);
+    }
+    updatePluginControls();
+  }
+
+  function executeDocumentPlugin(command) {
     captureDocument();
-    const {markdown, name, grant} = activeDocument;
-    const base = name.replace(/\.[^.]+$/, '').trim().replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_') || 'document';
-    const filename = base + '.' + format;
+    const doc = activeDocument;
+    const {markdown, name, grant} = doc;
     return runFileOperation(async () => {
-      status.textContent = t('匯出緊 {name}…', {name:filename});
-      const response = await requestAPI('markdown-export', {format, markdown, name, grant}, true);
-      const data = await response.blob();
-      if (!data.size) throw Error(t('匯出檔案冇內容。'));
-      downloadFile(data, filename);
-      status.textContent = t('已要求瀏覽器下載 {name}', {name:filename});
+      if (command.result === 'file') status.textContent = t('匯出緊 {name}…', {name});
+      const input = command.input === 'none' ? {} : {text:markdown, name, language:languageFor(doc)};
+      const result = await runPluginCommand(command, input, grant);
+      if (command.result === 'file') {
+        if (!result.blob.size) throw Error(t('匯出檔案冇內容。'));
+        downloadFile(result.blob, result.name);
+        status.textContent = t('已要求瀏覽器下載 {name}', {name:result.name});
+      } else if (command.result === 'text' && activeDocument === doc && editor.getMarkdown() === markdown) {
+        const view = editor.getCodeMirror();
+        view.dispatch({changes:{from:0, to:view.state.doc.length, insert:result.text}, userEvent:'input.plugin'});
+        storeDraft();
+      } else {
+        await openDatabaseBuffer(command.id, command.result === 'text' ? 'txt' : 'json',
+          command.result === 'text' ? result.text : JSON.stringify(result, null, 2));
+      }
     });
   }
 
@@ -1450,9 +1517,6 @@
     renameInput.select();
   };
   byId('download-document').onclick = () => saveFile(false, false, true);
-  for (const format of ['html', 'pdf', 'docx']) {
-    byId('export-markdown-' + format).onclick = () => exportMarkdown(format);
-  }
   encodingPicker.onchange = () => { activeDocument.encoding = encodingPicker.value; storeDraft(); };
   function changeLineEnding(event) {
     activeDocument.lineEnding = lineEndings[event.target.value];
@@ -1590,7 +1654,7 @@
             theme.dispatchEvent(new Event('change'));
           }});
         }
-        return [...commands, ...zoomCommands(all), ...macros.commands(all)];
+        return [...commands, ...palettePluginCommands.filter(entry => all || pluginEnabled(entry.command)), ...zoomCommands(all), ...macros.commands(all)];
     };
     window.asuCommands.mountCommandPalette({
       launcher,
@@ -1735,11 +1799,14 @@
     });
     const zoomCommands = window.asuDisplay.mountDisplaySettings(root, () => editor.getCodeMirror().requestMeasure(),
       async () => (await requestAPI('fonts')).json());
-    window.asuDatabase.mount({
+    const registeredCommands = await requestAPI('plugin-commands').then(response => response.json()).catch(() => []);
+    pluginCommands = registeredCommands || [];
+    const databasePanel = window.asuDatabase.mount({
       request: (fields, signal) => requestAPI('database', fields, fields !== undefined, false, signal),
       openQuery: (extension, source) => openDatabaseBuffer('query', extension, source)
         .catch(error => { status.textContent = error.message; }),
       canChooseFile: apiFeatures?.native,
+      commands:pluginCommands,
     });
     window.asuTerminal.mount({
       getGrant:() => activeDocument?.grant,
@@ -1751,16 +1818,17 @@
       },
       restoreFocus:() => editor.getCodeMirror().focus(),
     });
-    const installedTools = await requestAPI('plugins').then(response => response.json()).catch(() => []);
-    const textPlugins = installedTools.map(tool => ({
-      id:'plugin:' + tool.id,
-      label:tool.label,
-      keywords:tool.id,
-      option:tool.options ? {label:t('選項'), choices:tool.options} : undefined,
-      transform:async (text, option) => {
-        const response = await requestAPI('plugins/run', {id:tool.id, text, option}, true);
-        return (await response.json()).text;
-      },
+    const textPlugins = pluginCommands.filter(command => command.workflow === 'text').map(command => ({
+      id:pluginBinding(command),
+      label:t(command.label),
+      keywords:command.plugin + ' ' + command.id,
+      option:command.options ? {
+        label:t(command.optionLabel || '選項'),
+        choices:Object.fromEntries(Object.entries(command.options)
+          .sort(([a],[b]) => Number(b === command.defaultOption) - Number(a === command.defaultOption))
+          .map(([id, label]) => [id, t(label)])),
+      } : undefined,
+      transform:async (text, option) => (await runPluginCommand(command, {text, option})).text,
     }));
     macros = window.asuMacros.mountMacros({
       getView: () => editor.getCodeMirror(),
@@ -1768,8 +1836,6 @@
       ensureEditing,
       showDialog:showEditorDialog,
       confirm:confirmAction,
-      openCC: async (text, mode) => (await (await requestAPI('opencc', {text, mode}, true)).json()).text,
-      sortLines: async (text, option) => (await nativeTextTool({action:'sort', text, option})).text,
       textPlugins,
     });
     window.asuTranslation.mount({
@@ -1794,7 +1860,7 @@
       readBudget: async signal => (await requestAPI('ai-write', undefined, false, false, signal)).json(),
       request: (fields, signal) => requestAPI('ai-write', fields, true, false, signal),
     });
-    mountDocumentDiff();
+    mountPluginMenus({openComparison:mountDocumentDiff(), databasePanel});
     const listCommands = mountCommandPalette(zoomCommands);
     const markdownCommands = markdownShortcutCommands(cherry);
     window.asuEditorShortcuts.mount({

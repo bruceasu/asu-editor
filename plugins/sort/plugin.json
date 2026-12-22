@@ -1,9 +1,33 @@
 {
   "schema": 1,
   "id": "sort",
+  "protocol": "asu-plugin-v1",
+  "adapter": true,
+  "commands": [
+    {
+      "id": "sort",
+      "label": "按行排序",
+      "menu": "text-tools",
+      "workflow": "text",
+      "input": "text",
+      "result": "text",
+      "optionLabel": "排序方式",
+      "defaultOption": "ascending",
+      "options": {
+        "ascending": "升序",
+        "descending": "降序",
+        "unique": "升序及移除重複行",
+        "numeric": "按數值排序"
+      },
+      "binding": "sort"
+    }
+  ],
   "platforms": {
-    "windows-amd64": {"executable": "windows-amd64/sort.exe"},
-    "linux-amd64": {"executable": "linux-amd64/sort"},
-    "linux-arm64": {"executable": "linux-arm64/sort"}
+    "windows-amd64": {
+      "executable": "windows-amd64/sort.exe"
+    },
+    "linux-amd64": {
+      "executable": "linux-amd64/sort"
+    }
   }
 }

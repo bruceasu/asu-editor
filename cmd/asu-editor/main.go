@@ -37,6 +37,12 @@ func openBrowser(url string) error {
 }
 
 func main() {
+	if len(os.Args) == 2 && os.Args[1] == "--plugin-worker" {
+		if err := documents.ServePluginWorker(os.Stdin, os.Stdout); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
 	if len(os.Args) == 3 && os.Args[1] == "--write-elevated" {
 		if err := documents.FinishElevatedWrite(os.Args[2]); err != nil {
 			log.Fatal(err)

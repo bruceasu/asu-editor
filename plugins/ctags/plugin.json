@@ -1,9 +1,25 @@
 {
   "schema": 1,
   "id": "ctags",
+  "protocol": "asu-plugin-v1",
+  "adapter": true,
+  "commands": [
+    {
+      "id": "symbols",
+      "label": "掃描程式碼符號",
+      "menu": "view",
+      "workflow": "outline",
+      "input": "document",
+      "result": "symbols",
+      "binding": "scan-source-outline"
+    }
+  ],
   "platforms": {
-    "windows-amd64": {"executable": "windows-amd64/ctags.exe"},
-    "linux-amd64": {"executable": "linux-amd64/ctags"},
-    "linux-arm64": {"executable": "linux-arm64/ctags"}
+    "windows-amd64": {
+      "executable": "windows-amd64/ctags.exe"
+    },
+    "linux-amd64": {
+      "executable": "linux-amd64/ctags"
+    }
   }
 }

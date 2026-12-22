@@ -61,6 +61,8 @@ flowchart LR
 | `POST /api/text-tools` | 用專用 adapter 調用 sort、diff 或 ctags。前端送入文字同固定選項，由 Go 管理暫存檔、參數同執行時限。Git HEAD 用同一入口。 |
 | `GET /api/plugins` | 列出當前平台可用嘅第三方文字工具。 |
 | `POST /api/plugins/run` | 以 `{id, text, option?}` 執行文字插件，成功回 `{text}`。 |
+| `GET /api/plugin-commands` | 從 manifest 讀取 `asu-plugin-v1` 指令，供選單、命令面板同資料庫範本使用。 |
+| `POST /api/plugin-commands/run` | 接收 `{plugin, command, input, grant?}`。經標準插件協議執行，回型別化結果 `{type, data}`，或者下載插件喺工作目錄產生嘅檔案。 |
 | `POST /api/terminal/sessions` | 取得單次使用嘅 Terminal WebSocket 票證。 |
 | `GET /api/terminal/profiles`、`POST /api/terminal/profiles` | 讀取設定檔及預設值，或者以 `save`、`remove`、`default` 更新本機 TOML。 |
 | `GET /api/database`、`POST /api/database` | 列出連線設定、執行查詢同命令，或者選取 SQLite 檔案。 |
@@ -75,13 +77,13 @@ JS 同 Go 以路由、JSON 欄位、HTTP 狀態碼訂明請求同回應。現有
 
 `{action:"run-editor", source, grant?}` 解析文件頭嘅連線同輸出註釋，並執行剩餘內容。無 `@file` 時回傳 `{format, content, truncated?}`，前端以相應副檔名開新分頁。指定 `@file` 時以文件授權解析相對路徑，並用現有嘅原子存檔流程建立新檔，撞名就加本機時間及序號。回傳 `{format, path, truncated?}`。HTML 結果會開啟整頁預覽。
 
-Go 喺現有本機 API 嘅 Host、Origin 同請求標頭檢查後啟動客戶端插件，依次查看 TOML 嘅 `database.clients`、原生插件 manifest 同 `PATH`。各 adapter 將 PostgreSQL CSV、MySQL XML、SQLite JSON、Redis JSON 或 MongoDB Extended JSON 整理為 `{columns, rows, text, affected, truncated}`。編輯器查詢結果由 Go 轉成 HTML、CSV、Text 或 JSON。面板負責產生 DSL 範本。
+Go 喺現有本機 API 嘅 Host、Origin 同請求標頭檢查後，由 manifest 嘅 `driver` 或 `schemes` 揀資料庫指令，經 `asu-plugin-v1` 交畀插件。內置 adapter 依次查看 TOML 嘅 `database.clients`、原生工具 manifest 同 `PATH`。各 adapter 將 PostgreSQL CSV、MySQL XML、SQLite JSON、Redis JSON 或 MongoDB Extended JSON 整理為 `{columns, rows, text, affected, truncated}`。編輯器查詢結果由 Go 轉成 HTML、CSV、Text 或 JSON。面板用 manifest 嘅查詢範本產生 DSL。
 
 MongoDB adapter 接收 Extended JSON 命令或者一條 `db.collection.method(...)` 操作。透過 stdin 傳入固定嘅 `mongosh` 腳本。腳本會解析指定方法同字面參數，再產生 MongoDB 命令文件。
 
 ### 比較文件協議
 
-統一差異用 `{action:"diff", baseline, text}` 取得 `{text, different}`。左右並排用 CodeMirror 處理比對同行內高亮。Git HEAD 用 `{action:"git-head", grant}`，Go 驗證目前文件授權後，以唯讀 Git 命令取得 `{markdown, encoding}`。逐段套用會先核對目前分頁同套用前文字，再將變更作為一筆可復原嘅編輯。
+統一差異用 manifest 宣告嘅 `compare` 指令，以 `{baseline, text}` 取得 `{text, different}`。左右並排用 CodeMirror 處理比對同行內高亮。Git HEAD 係 `context` 指令，Go 驗證目前文件授權後畀插件讀取 Git 版本，回 `{markdown, encoding}`。逐段套用會先核對目前分頁同套用前文字，再將變更作為一筆可復原嘅編輯。
 
 ### HTML 預覽協議
 

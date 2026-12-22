@@ -29,7 +29,7 @@ func (output *conversionOutput) Write(data []byte) (int, error) {
 	return output.buffer.Write(data)
 }
 
-func serveOpenCC(w http.ResponseWriter, r *http.Request) {
+func (api *fileAPI) serveOpenCC(w http.ResponseWriter, r *http.Request) {
 	var request struct {
 		Text string `json:"text"`
 		Mode string `json:"mode"`
@@ -38,12 +38,7 @@ func serveOpenCC(w http.ResponseWriter, r *http.Request) {
 		apiError(w, http.StatusBadRequest, err)
 		return
 	}
-	converted, err := convertOpenCC(r.Context(), request.Text, request.Mode)
-	if err != nil {
-		apiError(w, http.StatusUnprocessableEntity, err)
-		return
-	}
-	jsonResponse(w, http.StatusOK, map[string]string{"text": converted})
+	api.respondPluginCommand(w, r, "opencc", "convert", nativeToolRequest{Text: request.Text, Option: request.Mode}, "", false)
 }
 
 func convertOpenCC(ctx context.Context, text, mode string) (string, error) {

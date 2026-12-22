@@ -16,7 +16,7 @@
 ## 開發與重新建置
 
 1. 在專案根目錄執行 `go run ./cmd/asu-editor`。網頁資產在 Go 程式啟動時嵌入；修改 `public/` 後要停止並重新執行，然後重新整理視窗。
-2. Windows 可執行 `& ./tools/package-windows.ps1` 生成 ZIP。Linux 可執行 `sh tools/package-linux.sh amd64` 或 `sh tools/package-linux.sh arm64` 生成 `.tar.gz`。打包腳本會重新壓縮網頁資產，輸出到 `dist/`。目標已存在時請指定新的輸出位置。
+2. Windows 可執行 `& ./tools/package-windows.ps1` 生成 ZIP。Linux amd64 可執行 `sh tools/package-linux.sh amd64` 生成 `.tar.gz`。打包腳本會重新壓縮網頁資產，輸出到 `dist/`。目標已存在時請指定新的輸出位置。
 3. 若手動使用 `-tags compressed` 建置，修改 `public/` 或 `languages/` 後要先執行 `go run ./tools/pack-assets` 更新 `public-assets.zip`。一般 `go run` 無須執行此步。
 4. Windows 可攜套件要保留 `asu-editor.exe` 同層的 `plugins/`；Linux 解壓後亦要保留同層 `plugins/`。插件尋找方式見下方。
 
@@ -137,61 +137,95 @@ bold = "Gras"
 
 ## 本機 CLI 插件協議
 
-插件放喺 `<插件根目錄>/<id>/plugin.json`，預設根目錄係 ASU Editor 執行檔旁邊嘅 `plugins/`。開發時可設 `ASU_PLUGINS_DIR` 指向專案嘅 `plugins/`，例如用 `go run` 時。以下係 `plugins/mytool/plugin.json` 嘅範例。
+現有工具統一用 `asu-plugin-v1`。每個插件放喺 `plugins/<id>/plugin.json`，`id` 要同目錄名一致。執行檔旁邊嘅 `plugins/` 係預設根目錄，可用 `ASU_PLUGINS_DIR` 指定另一個目錄。外部工具只需提供 manifest 同當前平台嘅執行檔。
+
+### 指令、選單同執行檔
+
+以下係一個外部文字插件嘅 manifest。只需列出實際支援嘅平台。
 
 ```json
 {
   "schema": 1,
   "id": "mytool",
-  "textTool": {
-    "protocol": "asu-text-tool-v1",
-    "label": "轉換大小寫",
-    "options": {"lower": "轉做細楷", "upper": "轉做大楷"}
-  },
+  "protocol": "asu-plugin-v1",
+  "commands": [
+    {
+      "id": "upper",
+      "label": "轉做大楷",
+      "menu": "tools",
+      "workflow": "text",
+      "input": "text",
+      "result": "text",
+      "options": {"ascii": "只處理英文字母"}
+    }
+  ],
   "platforms": {
     "windows-amd64": {"executable": "windows-amd64/mytool.exe"},
-    "linux-amd64": {"executable": "linux-amd64/mytool"},
-    "linux-arm64": {"executable": "linux-arm64/mytool"}
+    "linux-amd64": {"executable": "linux-amd64/mytool"}
   }
 }
 ```
 
-`schema` 必須係數字 `1`，`id` 必須同 adapter 查找嘅 ID 一致。平台鍵用 Go 嘅 `GOOS-GOARCH`。每個支援平台要有 `executable`，有設定或資料目錄時可加 `configDir`。兩個路徑都相對於插件目錄，解開符號連結後亦要留喺目錄內。`executable` 要係普通檔案，`configDir` 要係目錄。Linux 嘅 CLI 要有執行權限。查找同驗證見 [`locator.go`](../internal/plugins/locator.go)。
-
-### 內建工具嘅輸入同輸出
-
-內建工具嘅 Go adapter 各自定義參數、暫存檔、輸出同退出碼。現有 adapter 用暫存檔傳入文字，讀取 UTF-8 stdout，並以 stderr 提供錯誤資訊。執行上限係 15 秒。sort、diff 同 ctags 喺插件缺失時會試 `PATH`。OpenCC 則依次用 `ASU_OPENCC`、平台插件、`PATH`。
-
-| 入口 | 請求 JSON | CLI 同成功回應 |
-| --- | --- | --- |
-| `POST /api/opencc` | `{text, mode}`，`mode` 可用 `s2t`、`t2s`、`s2hk`、`s2tw`、`s2twp`。 | OpenCC 用 `-c <mode>.json -i <暫存檔>`，有 `configDir` 時由該目錄取設定。回 `{text}`。 |
-| `POST /api/text-tools` | `{action:"sort", text, option}`。 | GNU sort 讀取暫存檔。選項可用 `ascending`、`descending`（`-r`）、`unique`（`-u`）、`numeric`（`-n`）。回 `{text}`。 |
-| `POST /api/text-tools` | `{action:"diff", baseline, text}`。 | GNU diff 用 `-u` 比較兩個暫存檔。退出碼 `0` 代表相同，`1` 且冇 stderr 代表有差異。回 `{text, different}`。 |
-| `POST /api/text-tools` | `{action:"symbols", text, option}`，`option` 係程式語言代碼。 | Universal Ctags 讀暫存來源檔，Go 從輸出取符號資料。回 `{symbols:[{name, kind?, line}]}`，`line` 由 1 開始。 |
-
-### 加入自己嘅插件
-
-**加入文字工具**可以直接用 `textTool`。放入 manifest 同當前平台嘅可執行檔，再重新載入編輯器。工具會喺「工具 → 文字工具」同命令面板出現，選項同名稱由 manifest 提供，可以錄入 Macro。可以省略 `options` 以提供單一操作。只應安裝信任嘅插件，CLI 以 ASU Editor 嘅帳戶權限執行。
-
-| `asu-text-tool-v1` | 契約 |
+| 欄位 | 行為 |
 | --- | --- |
-| 啟動 | Go 直接執行 manifest 嘅 CLI，工作目錄係 CLI 所在目錄。有設定目錄時會提供 `ASU_PLUGIN_CONFIG_DIR`。 |
-| stdin | 一個 UTF-8 JSON 物件，例如 `{"protocol":"asu-text-tool-v1","text":"Hello","option":"upper"}`。選項須同 manifest 一致。讀到 EOF 後處理。 |
-| stdout | 輸出一個 UTF-8 JSON 物件。成功用 `{"text":"HELLO"}`，已識別嘅失敗可用 `{"message":"錯誤訊息"}`，兩種回應都以狀態 0 結束。 |
-| stderr 同退出碼 | 診斷訊息寫 stderr。非零退出碼會令操作失敗，有 stderr 時優先顯示該訊息。 |
-| 限制 | 每次調用最多 15 秒，輸入同輸出文字各最多 16 MiB，文字不可含 NUL。 |
+| `schema`、`protocol` | Manifest 版本係 `1`，執行協議係 `asu-plugin-v1`。 |
+| `commands[].id`、`label` | 同一插件入面嘅指令 ID 要唯一。`label` 用於選單同搜尋。 |
+| `menu` | `file`、`view`、`tools`、`palette` 對應文件、檢視、工具同命令面板。文字工作流程亦可以用 `text-tools`。省略 `menu` 可以留畀其他操作呼叫。 |
+| `workflow`、`input`、`result` | 宣告編輯器應點樣收集輸入同顯示結果。組合見下表。 |
+| `language`、`options` | 可選。`language` 限制可執行嘅文件語言。文字工具嘅 `options` 係選項 ID 同顯示名稱，亦可用 `optionLabel` 同 `defaultOption` 設定選單標籤及預設值。 |
+| `documentPath` | 設為 `true` 時，已獲本機檔案授權嘅文件可以傳原始路徑。 |
+| `binding` | 可選。改用指定嘅介面及快捷鍵 ID。預設以插件同指令 ID 組成。 |
+| `platforms` | 平台鍵用 `GOOS-GOARCH`。各平台嘅 `executable` 同可選 `configDir` 都相對插件目錄。Linux 執行檔要有可執行權限。 |
 
-**替換現有工具**時，沿用現有 ID 同平台 manifest，放入同 CLI 契約相容嘅程式。例如替換 `sort` 要接受上表嘅 GNU sort 參數。需要新嘅特權操作或自訂 UI 時，按功能加 Go 同前端介面。
+| 工作流程 | 輸入 | 結果 | 編輯器介面 |
+| --- | --- | --- | --- |
+| `text` | `text` | `text` | 文字工具可以用選取文字或成份文件，亦可以錄入 Macro。 |
+| `compare` | `comparison` | `diff` | 比較對話框揀基準，同一入口睇並排或 unified diff。 |
+| `outline` | `document` | `symbols` | 顯示喺符號大綱。 |
+| `database` | `query` | `table` | 可用資料庫面板產生範本，再由編輯器執行。 |
+| `export` | `document` | `file` | 匯出目前文件並下載。 |
+| `context` | `document` | `document` | 為比較對話框提供另一份文件版本。 |
+| `command` | `none`、`text` 或 `document` | `text`、`file` 或 `table` | 通用指令。由選單執行，結果會套用到原文件、下載或開新分頁。 |
 
-開發時可用 `ASU_PLUGINS_DIR` 指向測試插件目錄。分發自訂工具時可以直接交付插件目錄。隨 ASU Editor 一齊發行時，要將執行檔、設定、運行庫同授權文件加入打包流程，並喺 Linux tarball 核對執行權限。[Linux 插件組裝](../tools/linux-plugins/main.go) · [tarball 權限](../tools/pack-linux-archive/main.go)
+資料庫工具另宣告 `driver`、`schemes` 同可選 `query` 範本。`schemes` 決定 `@connect` 交畀邊個插件，`driver` 對應連線設定嘅 `kind`。`query` 有 `label`、`address`、`extension`、`comment`、`examples`，亦可宣告 `affected`、`database`、`file`。SQLite 範例另有 `windowsAddress`。可以參考 [SQLite manifest](../plugins/sqlite3/plugin.json)。
 
-由專案根目錄用 PowerShell 啟動開發版時，可以咁指定插件根目錄。
+### stdin／stdout
 
-```powershell
-$env:ASU_PLUGINS_DIR = (Resolve-Path ./plugins).Path
-go run ./cmd/asu-editor
+啟動程序後，編輯器會將一個 UTF-8 JSON 請求送入 stdin，再關閉 stdin。插件要將一個 JSON 回覆寫入 stdout。診斷文字寫入 stderr。
+
+```json
+{"protocol":"asu-plugin-v1","plugin":"mytool","command":"upper","input":{"text":"hello","option":"ascii"},"context":{"workspace":"/tmp/asu-plugin-123"}}
 ```
 
-Linux 或其他 POSIX shell 可以用 `ASU_PLUGINS_DIR="$PWD/plugins" go run ./cmd/asu-editor`。
+```json
+{"protocol":"asu-plugin-v1","result":{"type":"text","data":{"text":"HELLO"}}}
+```
+
+| 輸入類型 | `input` |
+| --- | --- |
+| `text` | `{text, option?}` |
+| `document` | `{text, name, language}`，提供比較來源時可只帶文件路徑嘅 `context` |
+| `comparison` | `{baseline, text}` |
+| `query` | `{connection: {kind, address, database}, statement, affected}` |
+| `none` | `{}` |
+
+`context.workspace` 係本次執行嘅暫存目錄。若有已授權嘅文件，可提供 `context.source`。外部插件平台有配置目錄時，可以讀 `context.configDir`。
+
+| 結果類型 | `result.data` |
+| --- | --- |
+| `text` | `{text}` |
+| `diff` | `{text, different}`，`text` 係 unified diff |
+| `symbols` | `{symbols:[{name, kind?, line}]}`，行號由 1 開始 |
+| `table` | `{columns?, rows?, text?, affected?, truncated?}` |
+| `document` | `{markdown, encoding?}` |
+| `file` | `{path, name, mime}`。先將檔案寫入工作目錄，`path` 相對於該目錄。編輯器會讀取並下載。 |
+
+失敗可回 `{"protocol":"asu-plugin-v1","error":"訊息"}`，或退出非零並喺 stderr 寫原因。單次執行最長 70 秒，檔案結果最多 64 MiB。只應安裝信任嘅插件，執行檔會用 Asu Editor 所在帳戶嘅權限運行。
+
+### 內置工具同舊插件
+
+現有 `OpenCC`、`sort`、`diff`、`ctags`、`Git HEAD`、`md2html` 同五種資料庫已宣告相同協議。發行包嘅 `asu-plugin-tool` 係共用 adapter 程序，接收上述 JSON 後再用各原生工具所需嘅 CLI 參數。原生工具嘅配置同 `PATH` fallback 照常適用。外部插件直接實作協議即可使用，毋須改編輯器程式碼。舊有 `asu-text-tool-v1` 自訂文字工具由同一個 adapter 轉接至新協議。
+
+瀏覽器用 `GET /api/plugin-commands` 查指令，`POST /api/plugin-commands/run` 以 `{plugin, command, input, grant?}` 執行。有選單入口嘅指令亦可以喺快捷鍵設定綁按鍵。發行時請隨插件派發相應平台執行檔、依賴同授權文件。
 
 相關背景見 [設計](design.md)，啟動同操作見 [Usage](usage.md)。

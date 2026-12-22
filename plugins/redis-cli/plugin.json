@@ -1,9 +1,41 @@
 {
   "schema": 1,
   "id": "redis-cli",
+  "protocol": "asu-plugin-v1",
+  "adapter": true,
+  "commands": [
+    {
+      "id": "query",
+      "label": "Redis 查詢…",
+      "menu": "palette",
+      "workflow": "database",
+      "input": "query",
+      "result": "table",
+      "driver": "redis",
+      "schemes": [
+        "redis",
+        "rediss"
+      ],
+      "query": {
+        "label": "Redis",
+        "address": "redis://localhost:6379/0",
+        "extension": "redis",
+        "comment": "#",
+        "examples": {
+          "新增資料": "SET asu:demo \"Hello Redis\" NX",
+          "查詢資料": "GET asu:demo",
+          "更新資料": "SET asu:demo \"New value\" XX",
+          "刪除資料": "DEL asu:demo"
+        }
+      }
+    }
+  ],
   "platforms": {
-    "windows-amd64": {"executable": "windows-amd64/redis-cli.exe"},
-    "linux-amd64": {"executable": "linux-amd64/redis-cli"},
-    "linux-arm64": {"executable": "linux-arm64/redis-cli"}
+    "windows-amd64": {
+      "executable": "windows-amd64/redis-cli.exe"
+    },
+    "linux-amd64": {
+      "executable": "linux-amd64/redis-cli"
+    }
   }
 }

@@ -10,7 +10,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
-	"time"
 
 	"asu-editor/internal/plugins"
 )
@@ -66,74 +65,7 @@ func (api *fileAPI) exportMarkdown(w http.ResponseWriter, r *http.Request) {
 		apiError(w, http.StatusBadRequest, err)
 		return
 	}
-	if len(req.Markdown) > maxDocumentBytes {
-		apiError(w, http.StatusRequestEntityTooLarge, errors.New("document exceeds 16 MiB"))
-		return
-	}
-	contentTypes := map[string]string{
-		"html": "text/html; charset=utf-8",
-		// Chromium App can intercept application/pdf before fetch receives its body.
-		"pdf":  "application/octet-stream",
-		"docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-	}
-	contentType, ok := contentTypes[req.Format]
-	if !ok {
-		apiError(w, http.StatusBadRequest, errors.New("unsupported Markdown export format"))
-		return
-	}
-	var imageRoot string
-	if req.Grant != "" {
-		if len(api.key) == 0 {
-			apiError(w, http.StatusServiceUnavailable, errors.New("local file grants are unavailable"))
-			return
-		}
-		path, err := api.resolve(req.Grant)
-		if err != nil {
-			apiError(w, http.StatusUnprocessableEntity, err)
-			return
-		}
-		imageRoot = filepath.Dir(path)
-	}
-	dir, err := os.MkdirTemp("", "asu-export-*")
-	if err != nil {
-		apiError(w, http.StatusInternalServerError, err)
-		return
-	}
-	defer os.RemoveAll(dir)
-	if imageRoot == "" {
-		imageRoot = dir
-	}
-	name := strings.TrimSuffix(req.Name, filepath.Ext(req.Name)) + ".md"
-	if !validFileName(name) || name == ".md" {
-		name = "document.md"
-	}
-	input := filepath.Join(dir, name)
-	if err := os.WriteFile(input, []byte(req.Markdown), 0600); err != nil {
-		apiError(w, http.StatusInternalServerError, err)
-		return
-	}
-	ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
-	defer cancel()
-	path, err := renderMarkdownExport(ctx, dir, input, imageRoot, req.Format)
-	if err != nil {
-		apiError(w, http.StatusUnprocessableEntity, err)
-		return
-	}
-	file, err := os.Open(path)
-	if err != nil {
-		apiError(w, http.StatusUnprocessableEntity, errors.New("the export tool did not produce a file"))
-		return
-	}
-	defer file.Close()
-	info, err := file.Stat()
-	if err != nil || !info.Mode().IsRegular() || info.Size() == 0 || info.Size() > 64<<20 {
-		apiError(w, http.StatusUnprocessableEntity, errors.New("the exported file is empty or exceeds 64 MiB"))
-		return
-	}
-	w.Header().Set("Content-Type", contentType)
-	w.Header().Set("Content-Disposition", "attachment")
-	w.Header().Set("X-Content-Type-Options", "nosniff")
-	http.ServeContent(w, r, filepath.Base(path), info.ModTime(), file)
+	api.respondPluginCommand(w, r, "md2html", req.Format, markdownPluginInput{Text: req.Markdown, Name: req.Name}, req.Grant, false)
 }
 
 func renderMarkdownExport(ctx context.Context, dir, input, imageRoot, format string) (string, error) {

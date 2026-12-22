@@ -24,6 +24,7 @@ type nativeToolRequest struct {
 	Text     string `json:"text"`
 	Baseline string `json:"baseline"`
 	Option   string `json:"option"`
+	Language string `json:"language,omitempty"`
 	Grant    string `json:"grant"`
 }
 
@@ -39,25 +40,18 @@ func (api *fileAPI) serveNativeTextTool(w http.ResponseWriter, r *http.Request) 
 		apiError(w, http.StatusBadRequest, err)
 		return
 	}
-	if req.Action == "git-head" {
-		path, err := api.resolve(req.Grant)
-		if err == nil {
-			var result any
-			result, err = gitHeadDocument(r.Context(), path)
-			if err == nil {
-				jsonResponse(w, http.StatusOK, result)
-				return
-			}
-		}
-		apiError(w, http.StatusUnprocessableEntity, err)
-		return
+	switch req.Action {
+	case "git-head":
+		api.respondPluginCommand(w, r, "git", "head", req, req.Grant, false)
+	case "sort":
+		api.respondPluginCommand(w, r, "sort", "sort", req, "", false)
+	case "diff":
+		api.respondPluginCommand(w, r, "diff", "compare", req, "", false)
+	case "symbols":
+		api.respondPluginCommand(w, r, "ctags", "symbols", req, "", false)
+	default:
+		apiError(w, http.StatusUnprocessableEntity, errors.New("unknown native text tool"))
 	}
-	result, err := runNativeTextTool(r.Context(), req)
-	if err != nil {
-		apiError(w, http.StatusUnprocessableEntity, err)
-		return
-	}
-	jsonResponse(w, http.StatusOK, result)
 }
 
 func runNativeTextTool(ctx context.Context, req nativeToolRequest) (any, error) {

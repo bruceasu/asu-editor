@@ -1,9 +1,52 @@
 {
   "schema": 1,
   "id": "md2html",
+  "protocol": "asu-plugin-v1",
+  "adapter": true,
+  "commands": [
+    {
+      "id": "html",
+      "label": "匯出 Markdown 為 HTML…",
+      "menu": "file",
+      "workflow": "export",
+      "input": "document",
+      "result": "file",
+      "language": "markdown",
+      "format": "html",
+      "documentPath": true,
+      "binding": "export-markdown-html"
+    },
+    {
+      "id": "pdf",
+      "label": "匯出 Markdown 為 PDF…",
+      "menu": "file",
+      "workflow": "export",
+      "input": "document",
+      "result": "file",
+      "language": "markdown",
+      "format": "pdf",
+      "documentPath": true,
+      "binding": "export-markdown-pdf"
+    },
+    {
+      "id": "docx",
+      "label": "匯出 Markdown 為 Word…",
+      "menu": "file",
+      "workflow": "export",
+      "input": "document",
+      "result": "file",
+      "language": "markdown",
+      "format": "docx",
+      "documentPath": true,
+      "binding": "export-markdown-docx"
+    }
+  ],
   "platforms": {
-    "windows-amd64": {"executable": "windows-amd64/md2html.exe"},
-    "linux-amd64": {"executable": "linux-amd64/md2html"},
-    "linux-arm64": {"executable": "linux-arm64/md2html"}
+    "windows-amd64": {
+      "executable": "windows-amd64/md2html.exe"
+    },
+    "linux-amd64": {
+      "executable": "linux-amd64/md2html"
+    }
   }
 }

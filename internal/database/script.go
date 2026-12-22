@@ -85,8 +85,8 @@ func ParseScript(source string) (Script, error) {
 	if (script.Address == "") == (script.Profile == "") {
 		return Script{}, errors.New("add one @connect URL or @profile at the top of the document")
 	}
-	if script.Address != "" && !Supports(kindFromAddress(script.Address)) {
-		return Script{}, errors.New("use a supported connection URL in @connect")
+	if script.Address != "" && !strings.Contains(script.Address, "://") {
+		return Script{}, errors.New("use a connection URL in @connect")
 	}
 	if script.Format == "" {
 		switch strings.ToLower(filepath.Ext(script.File)) {

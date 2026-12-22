@@ -34,6 +34,9 @@ type manifest struct {
 	ID        string            `json:"id"`
 	Platforms map[string]Target `json:"platforms"`
 	TextTool  *TextTool         `json:"textTool,omitempty"`
+	Protocol  string            `json:"protocol,omitempty"`
+	Adapter   bool              `json:"adapter,omitempty"`
+	Commands  []Command         `json:"commands,omitempty"`
 }
 
 // Locate reads a manifest next to the host executable or under ASU_PLUGINS_DIR.
@@ -89,40 +92,52 @@ func TextTools() ([]TextTool, error) {
 }
 
 func locate(root, id, platform string) (Target, error) {
+	dir, spec, err := readManifest(root, id)
+	if err != nil {
+		return Target{}, err
+	}
+	return resolveTarget(dir, id, platform, spec)
+}
+
+func readManifest(root, id string) (string, manifest, error) {
 	if !filepath.IsLocal(id) || filepath.Base(id) != id || id == "." {
-		return Target{}, errors.New("invalid plugin ID")
+		return "", manifest{}, errors.New("invalid plugin ID")
 	}
 	root, err := filepath.Abs(root)
 	if err != nil {
-		return Target{}, err
+		return "", manifest{}, err
 	}
 	root, err = filepath.EvalSymlinks(root)
 	if err != nil {
-		return Target{}, lookupError(err)
+		return "", manifest{}, lookupError(err)
 	}
 	dir, err := containedPath(root, id)
 	if err != nil {
-		return Target{}, lookupError(err)
+		return "", manifest{}, lookupError(err)
 	}
 	manifestPath, err := containedPath(dir, "plugin.json")
 	if err != nil {
-		return Target{}, lookupError(err)
+		return "", manifest{}, lookupError(err)
 	}
 	if err := checkKind(manifestPath, false); err != nil {
-		return Target{}, err
+		return "", manifest{}, err
 	}
 	file, err := os.Open(manifestPath)
 	if err != nil {
-		return Target{}, lookupError(err)
+		return "", manifest{}, lookupError(err)
 	}
 	defer file.Close()
 	var spec manifest
 	if err := json.NewDecoder(io.LimitReader(file, 32<<10)).Decode(&spec); err != nil {
-		return Target{}, fmt.Errorf("%s plugin manifest: %w", id, err)
+		return "", manifest{}, fmt.Errorf("%s plugin manifest: %w", id, err)
 	}
 	if spec.Schema != 1 || spec.ID != id {
-		return Target{}, fmt.Errorf("%s plugin manifest has an unsupported schema or ID", id)
+		return "", manifest{}, fmt.Errorf("%s plugin manifest has an unsupported schema or ID", id)
 	}
+	return dir, spec, nil
+}
+
+func resolveTarget(dir, id, platform string, spec manifest) (Target, error) {
 	platformSpec, ok := spec.Platforms[platform]
 	if !ok {
 		return Target{}, fmt.Errorf("%w: %s has no entry for %s", ErrUnavailable, id, platform)
